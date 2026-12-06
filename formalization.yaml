@@ -1,0 +1,206 @@
+version: "v0.4"
+
+project:
+  name: arxiv-2611-41657
+  description: >-
+    Lean 4 formalization resolving all three parts of Section 6, Problem 1
+    (p. 21) of Nikola Banic and Neven Elezovic, The exact null distribution
+    of the discrete total variation (arXiv:2611.41657v1, November 30, 2026):
+    derives exact unconditional closed-form formulas for the finite-sample
+    lattice step H(q, N) of integer-scaled centered discrete total variation
+    over the multinomial histogram simplex across all dimensions n >= 3 and
+    sample sizes N >= 3 (a three-regime law for n = 3 including an asymmetric
+    intermediate window with H in {s, 3s}, and a unique two-sided interior
+    spike law gcd(L, 2 N d_j(q)) with unconditional H | L for all n >= 4),
+    characterizes all exceptional pairs with s(q, N) < H(q, N), establishes
+    the exact per-dimension expected-count threshold c_*(n) = 1/n and the
+    sharp universal constant c_* = 1/3 (reducing the sufficient threshold
+    from (4n - 2) L / q_min to max(3, ceil(L / (n q_min)))), and verifies
+    the boundary and interior-dominance coincidence profiles.
+  authors:
+    - Shubham Milind Phal
+    - Gemini (Google DeepMind)
+  license: Apache-2.0
+  responsible_maintainers:
+    - Shubham Milind Phal
+
+classification:
+  arxiv:
+    - cs.DM
+    - math.PR
+    - math.ST
+  msc2020:
+    - "05A15"
+    - "11A05"
+    - "60C05"
+    - "62E15"
+    - "62G10"
+
+sources:
+  - type: preprint
+    title: "The exact null distribution of the discrete total variation"
+    authors:
+      - Nikola Banic
+      - Neven Elezovic
+    location: "https://arxiv.org/abs/2611.41657"
+    relationship: background
+    note: >-
+      Preprint arXiv:2611.41657v1 (submitted November 30, 2026) proving the
+      asymptotic lattice step s(q, N) in Theorem 3.1(c) (Section 3,
+      pp. 10-11), recording small-N exceptions on p. 11, and posing Problem 1
+      in Section 6 (p. 21) on the finite-sample onset condition for H = s.
+      Section 6 Problems 2-5 (pp. 21-22) remain open.
+    license: arXiv-nonexclusive-distrib-1.0
+    author_endorsement: not-contacted
+  - type: original-proof
+    title: "The Exact Finite-Sample Lattice Step of Centered Discrete Total Variation"
+    authors:
+      - Shubham Milind Phal
+      - Gemini (Google DeepMind)
+    location: "paper/arxiv_2611_41657.pdf"
+    relationship: other
+    note: >-
+      Self-contained 22-page companion paper bundled at
+      paper/arxiv_2611_41657.tex and paper/arxiv_2611_41657.pdf with exact
+      line-anchored correspondence to all 13 public definitions and 15
+      exported theorems of Arxiv261141657.lean.
+    license: Apache-2.0
+    author_endorsement: participated
+
+status:
+  scope: complete
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: agent
+      models:
+        - Gemini
+      framework: Google DeepMind multi-agent proving harness
+      tool_setup: >-
+        Gemini multi-agent system performing proof construction, Lean 4
+        formalization against Mathlib, kernel and axiom verification,
+        comparator checking, and AMS paper preparation.
+
+fidelity:
+  divergences: ""
+
+review:
+  status: self-assessed
+  reviewers:
+    - Shubham Milind Phal
+  notes: >-
+    Verified with zero sorry declarations, strict Mathlib standard linter
+    cleanliness, standard Lean axioms only (propext, Classical.choice,
+    Quot.sound), and independent comparator verification of all 15 exported
+    theorems against Challenge.lean.
+
+alignment:
+  namespace: Arxiv261141657
+  entrypoints:
+    - Arxiv261141657.lean
+    - Challenge.lean
+    - Solution.lean
+  definitions:
+    - lean: Arxiv261141657.IsPrimitivePosProfile
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (1))"
+      note: "Arxiv261141657.lean:L48. Primitive positive integer profile q : Fin n -> Nat with all q_i > 0 and gcd(q) = 1."
+    - lean: Arxiv261141657.profileSum
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (1))"
+      note: "Arxiv261141657.lean:L52. Total weight L(q) = sum_i q_i of a profile q."
+    - lean: Arxiv261141657.edgeDiffGcd
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (5))"
+      note: "Arxiv261141657.lean:L57. Greatest common divisor Delta(q) = gcd_j |q_{j+1} - q_j| of consecutive profile differences."
+    - lean: Arxiv261141657.latticeBaseGcd
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (5))"
+      note: "Arxiv261141657.lean:L63. Base lattice divisor g(q, N) = gcd(L(q), N * Delta(q))."
+    - lean: Arxiv261141657.asymptoticLatticeStep
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (6))"
+      note: "Arxiv261141657.lean:L68. Asymptotic centered DTV lattice step s(q, N) equal to g(q, N) when L(q)/g(q, N) is odd and 2 g(q, N) otherwise."
+    - lean: Arxiv261141657.histogramSimplex
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (2))"
+      note: "Arxiv261141657.lean:L76. Finite multinomial histogram simplex Sigma_{n, N} of non-negative integer n-tuples summing to N."
+    - lean: Arxiv261141657.scaledDTV
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (4))"
+      note: "Arxiv261141657.lean:L82. Integer-scaled centered discrete total variation V_{q, N}(x) = sum_j |L(x_{j+1} - x_j) - N(q_{j+1} - q_j)|."
+    - lean: Arxiv261141657.scaledDTVSupport
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (7))"
+      note: "Arxiv261141657.lean:L93. Finite support Supp(q, N) of V_{q, N} over Sigma_{n, N}."
+    - lean: Arxiv261141657.actualLatticeStep
+      source: "paper/arxiv_2611_41657.pdf (Section 1.1, eq. (7))"
+      note: "Arxiv261141657.lean:L98. Exact finite-sample lattice step H(q, N) = gcd_{u, v in Supp(q, N)} |u - v|."
+    - lean: Arxiv261141657.IsInteriorSpike
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Definition 1.2, eq. (10))"
+      note: "Arxiv261141657.lean:L104. Two-sided strict interior dominance predicate (N - 1) L + N q_{j+-1} < N q_j for 0 < j < n - 1."
+    - lean: Arxiv261141657.collapsedEdgeDiffGcd
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Definition 1.2, eq. (11))"
+      note: "Arxiv261141657.lean:L114. Collapsed edge-difference divisor d_j(q) merging the two edges incident to an interior spike j."
+    - lean: Arxiv261141657.closedFormStepThree
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.1, eq. (9))"
+      note: "Arxiv261141657.lean:L126. Exact three-regime closed-form lattice step for three-cell profiles (n = 3, N >= 3)."
+    - lean: Arxiv261141657.onsetThreshold
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.6, eq. (13))"
+      note: "Arxiv261141657.lean:L140. Minimal onset threshold N_*(q) above which |Supp(q, N)| >= 2 and H(q, N) = s(q, N) for all N >= N_*(q)."
+  statements:
+    - lean: Arxiv261141657.scaledDTV_eq_profileSum_mul_centeredDTV
+      type: proposition
+      source: "paper/arxiv_2611_41657.pdf (Section 2, Proposition 2.1(1))"
+      note: "Arxiv261141657.lean:L294. Exact real scaling identity V_{q, N}(x) = L(q) * d_r(x) for r_i = q_i / L(q)."
+    - lean: Arxiv261141657.asymptoticLatticeStep_eq_gcd
+      type: proposition
+      source: "paper/arxiv_2611_41657.pdf (Section 2, Proposition 2.1(2))"
+      note: "Arxiv261141657.lean:L321. Unified identity s(q, N) = gcd(L(q), 2 N Delta(q)) > 0 for every positive profile."
+    - lean: Arxiv261141657.asymptoticLatticeStep_dvd_actualLatticeStep
+      type: proposition
+      source: "paper/arxiv_2611_41657.pdf (Section 2, Proposition 2.1(3))"
+      note: "Arxiv261141657.lean:L389. Universal divisibility s(q, N) | H(q, N) for all n >= 1, positive q, and N >= 0."
+    - lean: Arxiv261141657.actualLatticeStep_eq_three
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.1; Section 3)"
+      note: "Arxiv261141657.lean:L1326. Exact three-regime closed form H(q, N) = closedFormStepThree q N and intermediate dichotomy H in {s, 3s} for n = 3, N >= 3."
+    - lean: Arxiv261141657.actualLatticeStep_eq_of_four_le
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.3; Section 4)"
+      note: "Arxiv261141657.lean:L2588. Unconditional H(q, N) | L(q), uniqueness of interior spikes, and exact closed form gcd(L, 2 N d_j(q)) for all n >= 4, N >= 3."
+    - lean: Arxiv261141657.isExceptionalPair_iff_three
+      type: corollary
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Corollary 1.4(1))"
+      note: "Arxiv261141657.lean:L2759. Necessary and sufficient criterion for s(q, N) < H(q, N) when n = 3 and N >= 3."
+    - lean: Arxiv261141657.isExceptionalPair_iff_of_four_le
+      type: corollary
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Corollary 1.4(2))"
+      note: "Arxiv261141657.lean:L2819. Necessary and sufficient criterion for s(q, N) < H(q, N) when n >= 4 and N >= 3."
+    - lean: Arxiv261141657.actualLatticeStep_eq_of_inv_dim_le
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.5(1); Section 5, Proposition 5.2)"
+      note: "Arxiv261141657.lean:L2886. Sharp per-dimension sufficiency: for n >= 3 and N >= 3, min_i N(q_i / L) >= 1/n implies |Supp(q, N)| >= 2 and H(q, N) = s(q, N)."
+    - lean: Arxiv261141657.banic_elezovic_family_three
+      type: proposition
+      source: "paper/arxiv_2611_41657.pdf (Section 5, Proposition 5.3)"
+      note: "Arxiv261141657.lean:L2932. Exact evaluation H = 3 gcd(4, N - 1) and H/s in {3, 6} on the three-cell extremal family q = (1, 3N - 1, 1) for all N >= 3."
+    - lean: Arxiv261141657.exists_exceptional_gt_of_lt_inv_dim
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.5(2); Section 5, Proposition 5.4)"
+      note: "Arxiv261141657.lean:L3208. Exact per-dimension optimality of c_*(n) = 1/n for every n >= 3 with arbitrarily large N and primitive positive profiles."
+    - lean: Arxiv261141657.actualLatticeStep_eq_of_one_third_le
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.5(3))"
+      note: "Arxiv261141657.lean:L3278. Universal dimension-free sufficiency: min_i N(q_i / L) >= 1/3 implies |Supp(q, N)| >= 2 and H(q, N) = s(q, N) for all n >= 3, N >= 3."
+    - lean: Arxiv261141657.not_universal_of_lt_one_third
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.5(3))"
+      note: "Arxiv261141657.lean:L3288. Global sharpness of the universal cutoff c_* = 1/3, ruling out every constant c < 1/3."
+    - lean: Arxiv261141657.onsetThreshold_spec
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.6; Section 6)"
+      note: "Arxiv261141657.lean:L3310. Well-definedness, minimality, and sharp upper bound N_*(q) <= max(3, ceil(L / (n q_min))) for the onset threshold."
+    - lean: Arxiv261141657.boundary_and_coincidence_examples
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.6; Section 6, Table 1)"
+      note: "Arxiv261141657.lean:L3523. Exact supports, steps, and onset thresholds for (1,8,1), (1,13,1,1), (1,1,12,1,1), (1,12,1,1,1), (1,2,1) at N = 1, 2, and (1,25,1)."
+    - lean: Arxiv261141657.main
+      type: theorem
+      source: "paper/arxiv_2611_41657.pdf (Section 1.2, Theorem 1.5(3); Section 7)"
+      note: "Arxiv261141657.lean:L3767. Main affirmative resolution of Section 6, Problem 1 (p. 21) of arXiv:2611.41657v1 with sharp constant c = 1/3."

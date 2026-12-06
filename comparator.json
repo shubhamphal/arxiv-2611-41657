@@ -1,0 +1,27 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Arxiv261141657.scaledDTV_eq_profileSum_mul_centeredDTV",
+    "Arxiv261141657.asymptoticLatticeStep_eq_gcd",
+    "Arxiv261141657.asymptoticLatticeStep_dvd_actualLatticeStep",
+    "Arxiv261141657.actualLatticeStep_eq_three",
+    "Arxiv261141657.actualLatticeStep_eq_of_four_le",
+    "Arxiv261141657.isExceptionalPair_iff_three",
+    "Arxiv261141657.isExceptionalPair_iff_of_four_le",
+    "Arxiv261141657.actualLatticeStep_eq_of_inv_dim_le",
+    "Arxiv261141657.banic_elezovic_family_three",
+    "Arxiv261141657.exists_exceptional_gt_of_lt_inv_dim",
+    "Arxiv261141657.actualLatticeStep_eq_of_one_third_le",
+    "Arxiv261141657.not_universal_of_lt_one_third",
+    "Arxiv261141657.onsetThreshold_spec",
+    "Arxiv261141657.boundary_and_coincidence_examples",
+    "Arxiv261141657.main"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

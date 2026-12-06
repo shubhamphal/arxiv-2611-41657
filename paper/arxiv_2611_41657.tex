@@ -1,0 +1,958 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[expansion=false]{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array,booktabs,enumitem}
+\usepackage[textwidth=6.1in,textheight=8.6in,centering]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\raggedbottom
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandecl}[1]{\texttt{#1}}
+\urlstyle{same}
+
+\begin{document}
+
+\title[Finite-Sample Lattice Step of Centered Discrete Total Variation]{The Exact Finite-Sample Lattice Step\\of Centered Discrete Total Variation}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 62E15, 60C05; Secondary 05A15, 11A05, 62G10}
+\keywords{Discrete total variation, multinomial distribution, exact null distribution, lattice span, onset threshold, local limit theorem, formal verification}
+
+\begin{abstract}
+Let $n \ge 3$, let $q = (q_0, \ldots, q_{n-1}) \in \mathbb{Z}_{>0}^n$ be a primitive positive integer profile with total $L = \sum_{i=0}^{n-1} q_i$, rational null probabilities $r_i = q_i / L$, consecutive differences $\delta_j = q_{j+1} - q_j$ for $0 \le j \le n - 2$, and edge-difference divisor $\Delta(q) = \gcd_{0 \le j \le n-2} |\delta_j|$, and let $X = (X_0, \ldots, X_{n-1})$ be a multinomial histogram of sample size $N$ supported on the discrete simplex $\Sigma_{n, N} = \{x \in \mathbb{Z}_{\ge 0}^n : \sum_{i=0}^{n-1} x_i = N\}$. The scaled centered discrete total variation $V(x) = L \sum_{j=0}^{n-2} |x_{j+1} - x_j - N(r_{j+1} - r_j)| = \sum_{j=0}^{n-2} |L(x_{j+1} - x_j) - N \delta_j|$ takes nonnegative integer values whose asymptotic lattice step is $s(q, N) = \gcd(L, 2 N \Delta(q))$, while its actual finite-sample support span $H(q, N) = \gcd\{|u - v| : u, v \in V(\Sigma_{n, N})\}$ is a multiple of $s(q, N)$ previously shown to coincide with $s(q, N)$ only for $N \ge (4 n - 2) L / \min_i q_i$. We obtain an exact closed-form formula for $H(q, N)$ for every $n \ge 3$, every positive profile $q \in \mathbb{Z}_{>0}^n$, and every sample size $N \ge 3$, proving in particular that $|V(\Sigma_{n, N})| \ge 2$ always holds. For $n = 3$ with $a = \min(q_0, q_2)$ and $c = \max(q_0, q_2)$, the step obeys an exact three-regime trichotomy in the interior weight $q_1$, including an intermediate boundary regime in which $H(q, N) \in \{s(q, N), 3 s(q, N)\}$. For all $n \ge 4$, the relation $H(q, N) \mid L$ holds unconditionally and $H(q, N) = \gcd(L, 2 N d_j(q))$ when a necessarily unique interior cell $0 < j < n - 1$ satisfies $N(q_j - \max(q_{j-1}, q_{j+1})) > (N - 1) L$, where $d_j(q) = \gcd(|2 q_j - q_{j-1} - q_{j+1}|, \gcd_{i \notin \{j-1, j\}} |\delta_i|)$, while $H(q, N) = s(q, N)$ otherwise. From these formulas we derive an exact necessary and sufficient characterization of all exceptional pairs $(q, N)$ with $s(q, N) < H(q, N)$, characterize and bound the minimal stabilization threshold $N_*(q)$ with an order-$n^2$ improvement over $(4 n - 2) L / \min_i q_i$, and establish the exact per-dimension cutoff $c_*(n) = 1 / n$ for every $n \ge 3$ via uniform two-adic sharpness families. Taking the supremum over $n \ge 3$ proves that $N \min_i r_i \ge 1 / 3$ forces $H(q, N) = s(q, N)$ universally and that $c_* = 1 / 3$ is globally sharp.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+\subsection{Background and problem statement}
+
+Successive-difference functionals of ordered observations have been studied in probability and mathematical statistics since the classical work of von Neumann \cite{r14}, Hoel \cite{r8}, and Kamat \cite{r10} on mean-square and mean-absolute successive differences. For categorical histograms $X = (X_0, \ldots, X_{n-1})$ drawn from a multinomial law $\mathrm{Multinomial}(N, r)$ on $n$ linearly ordered cells with strictly positive probability vector $r = (r_0, \ldots, r_{n-1})$ satisfying $\sum_{i=0}^{n-1} r_i = 1$, discrete total variation statistics capture local roughness and adjacent-cell jumps that permutation-invariant multinomial goodness-of-fit divergences of Cressie and Read \cite{r6,r12}, Holst \cite{r9}, Morris \cite{r11}, and Siotani and Fujikoshi \cite{r13} discard, and they arise under exact conditional and exchangeable histogram constraints as in Diaconis and Freedman \cite{r7}. Nikola Bani\'c and Neven Elezovi\'c introduced discrete total variation histogram outlier detection in \cite{r1}, developed a uniformity test based on discrete total variation in \cite{r2}, analyzed the uniform-null dispersion in \cite{r3}, and established the exact rational-null distribution and its companion limit theory in \cite{r5} and \cite{r4}.
+
+Let $n \ge 1$ and let $q = (q_0, \ldots, q_{n-1}) \in \mathbb{Z}_{>0}^n$ be a positive integer profile with total sum
+
+\begin{equation}
+L = L(q) = \sum_{i=0}^{n-1} q_i, \qquad r_i = \frac{q_i}{L} \quad (0 \le i \le n - 1).
+\tag{1}
+\end{equation}
+
+The profile $q$ is called primitive if $\gcd(q_0, \ldots, q_{n-1}) = 1$; every strictly positive rational probability vector $r \in \mathbb{Q}_{>0}^n$ with $\sum_{i=0}^{n-1} r_i = 1$ admits a unique representation (1) with primitive $q \in \mathbb{Z}_{>0}^n$. Writing $\delta_j = q_{j+1} - q_j$ for $0 \le j \le n - 2$ and letting
+
+\begin{equation}
+\Sigma_{n, N} = \left\{x = (x_0, \ldots, x_{n-1}) \in \mathbb{Z}_{\ge 0}^n : \sum_{i=0}^{n-1} x_i = N\right\}
+\tag{2}
+\end{equation}
+
+denote the exact support of $\mathrm{Multinomial}(N, r)$, the centered discrete total variation of a histogram $x \in \Sigma_{n, N}$ is defined in Section~1 of \cite{r5} by
+
+\begin{equation}
+d_r(x) = \sum_{j=0}^{n-2} |x_{j+1} - x_j - N(r_{j+1} - r_j)|,
+\tag{3}
+\end{equation}
+
+and its scaled integer counterpart in Section~2 of \cite{r5} is
+
+\begin{equation}
+V(x) = V_{q, N}(x) = \sum_{j=0}^{n-2} |L(x_{j+1} - x_j) - N \delta_j| = L \, d_r(x) \in \mathbb{Z}_{\ge 0}.
+\tag{4}
+\end{equation}
+
+Exact lattice identification for multinomial statistics governs both local limit and Edgeworth approximations in the sense of Yarnold \cite{r15} and exact characteristic-function inversion in \cite{r5}. Setting
+
+\begin{equation}
+\Delta(q) = \gcd_{0 \le j \le n-2} |\delta_j|, \qquad g(q, N) = \gcd(L, N \Delta(q)),
+\tag{5}
+\end{equation}
+
+with the standard convention $\gcd(\emptyset) = 0$ and $\gcd(0, \ldots, 0) = 0$ (so $\Delta(q) = 0$ if and only if $q$ is constant), Theorem~3.1(c) of Nikola Bani\'c and Neven Elezovi\'c \cite{r5} (Section~3, pp. 10--11) defines the asymptotic lattice step
+
+\begin{equation}
+s(q, N) = \begin{cases} g(q, N) & \text{if } L / g(q, N) \text{ is odd,} \\ 2 g(q, N) & \text{if } L / g(q, N) \text{ is even,} \end{cases}
+\tag{6}
+\end{equation}
+
+records the identity $s(q, N) = \gcd(L, 2 N \Delta(q))$, and compares $s(q, N)$ with the actual finite-sample support span
+
+\begin{equation}
+\mathrm{Supp}(q, N) = \{V_{q, N}(x) : x \in \Sigma_{n, N}\}, \qquad H(q, N) = \gcd\{|u - v| : u, v \in \mathrm{Supp}(q, N)\}.
+\tag{7}
+\end{equation}
+
+Notice that $H(q, N) > 0$ if and only if $|\mathrm{Supp}(q, N)| \ge 2$, whereas $H(q, N) = 0$ when $\mathrm{Supp}(q, N)$ is a singleton. Theorem~3.1(c) of \cite{r5} (pp. 10--11) proves that $s(q, N) \mid H(q, N)$ for all $(q, N)$ and that $H(q, N) = s(q, N)$ for all
+
+\begin{equation}
+N \ge N_0(q) = \frac{(4 n - 2) L}{\min_{0 \le i \le n-1} q_i},
+\tag{8}
+\end{equation}
+
+a threshold also invoked in the companion paper \cite{r4}. On p. 11 of \cite{r5}, Nikola Bani\'c and Neven Elezovi\'c show that small-$N$ coarsening $H(q, N) > s(q, N)$ genuinely occurs: for $q = (1, 2, 1)$ one has $\mathrm{Supp}(q, 1) = \{6\}$ at $N = 1$ and $H = 8 > 4 = s$ at $N = 2$; for $q = (1, 8, 1)$ at $N = 3$ one has $\mathrm{Supp}(q, 3) = \{12, 18, 42, 72\}$ with $H = 6 > 2 = s$; more generally, for $q = (1, 3 N - 1, 1)$ with $N \ge 3$ one has $H = 3 \gcd(4, N - 1)$ and $s \in \{1, 2\}$, so $H / s \in \{3, 6\}$; and in higher dimensions $q = (1, 13, 1, 1)$ at $N = 3$ gives $L = 16$, $H = 16$, $s = 8$, while $q = (1, 1, 12, 1, 1)$ at $N = 3$ gives $L = 16$, $H = 4$, $s = 2$. In Section~6, Problem 1, p. 21 of \cite{r5}, Nikola Bani\'c and Neven Elezovi\'c pose the problem of characterizing all exceptional pairs $(q, N)$ with $H(q, N) > s(q, N)$, characterizing the minimal threshold $N_*(q)$ such that $H(q, N) = s(q, N)$ for all $N \ge N_*(q)$, and deciding whether for all $n \ge 3$, all primitive positive $q \in \mathbb{Z}_{>0}^n$, and all $N \ge 3$ the condition $N \min_i r_i \ge c$ suffices for an absolute constant $c > 0$, observing that empirically every exception with $N \ge 3$ satisfied $N \min_i r_i < 1 / 3$.
+
+\subsection{Summary of main results}
+
+We give a complete, unconditional, computer-free resolution of all three parts of Section~6, Problem 1 (p. 21) of \cite{r5}. Throughout, no primitivity hypothesis is required for the exact closed-form formulas for $H(q, N)$ or for the sufficiency theorems, and every sharpness witness is constructed explicitly as a primitive positive profile.
+
+Our first main result evaluates $H(q, N)$ in closed form for every $n = 3$, every positive profile $q = (q_0, q_1, q_2) \in \mathbb{Z}_{>0}^3$, and every $N \ge 3$.
+
+\begin{theorem}[Exact three-cell lattice step]
+Let $q = (q_0, q_1, q_2) \in \mathbb{Z}_{>0}^3$ with $L = q_0 + q_1 + q_2$, $a = \min(q_0, q_2)$, and $c = \max(q_0, q_2)$, and let $N \ge 3$. Then $|\mathrm{Supp}(q, N)| \ge 2$ and
+
+\begin{equation}
+H(q, N) = \begin{cases}
+3 \gcd(L, 2 N (a + c)), & (N - 1) L + N c < N q_1, \\
+\gcd\bigl(3 L, 6 N (a + c), & (N - 1) L + N a < N q_1 \le (N - 1) L + N c \\
+\quad 2((N - 1) L + N c - N q_1)\bigr), & \quad \text{and } (N - 2) L + N c < N q_1, \\
+s(q, N), & \text{otherwise.}
+\end{cases}
+\tag{9}
+\end{equation}
+
+Moreover, in the second regime one always has $H(q, N) \in \{s(q, N), 3 s(q, N)\}$.
+
+\end{theorem}
+
+Two structural features of Theorem~1.1 are invisible from the symmetric subfamily $q = (1, 3 N - 1, 1)$: first, the factor $3$ can persist even when two-sided strict dominance $(N - 1) L + N c < N q_1$ fails, namely throughout the asymmetric intermediate window in (9) (where $H(q, N)$ can equal either $s(q, N)$ or $3 s(q, N)$, as illustrated by $q = (1, 23, 6)$ at $N = 3$ and $q = (1, 14, 2)$ at $N = 4$ in Table~1); second, $H(q, N)$ need not divide $L$ when $n = 3$. By contrast, for every $n \ge 4$ the factor $3$ and the intermediate window both disappear completely, $H(q, N)$ divides $L$ unconditionally, and any coarsening is governed by a unique two-sided interior spike.
+
+\begin{definition}[Interior spike and collapsed edge-difference divisor]
+For $n \ge 3$, $q \in \mathbb{Z}_{>0}^n$ with $L = \sum_{i=0}^{n-1} q_i$, $N \ge 1$, and $j \in \{0, \ldots, n - 1\}$, we say that $j$ is an \emph{interior spike} of $(q, N)$ if $1 \le j \le n - 2$ and
+
+\begin{equation}
+(N - 1) L + N q_{j-1} < N q_j, \qquad (N - 1) L + N q_{j+1} < N q_j.
+\tag{10}
+\end{equation}
+
+For such an interior index $j$, define the collapsed edge-difference divisor
+
+\begin{equation}
+d_j(q) = \gcd\Bigl(|2 q_j - q_{j-1} - q_{j+1}|, \, \gcd_{\substack{0 \le i \le n-2 \\ i \notin \{j-1, j\}}} |\delta_i|\Bigr),
+\tag{11}
+\end{equation}
+
+where the inner greatest common divisor is $0$ when $\{0, \ldots, n - 2\} \setminus \{j - 1, j\}$ is empty (which never occurs for $n \ge 4$).
+
+\end{definition}
+
+\begin{theorem}[Exact higher-dimensional lattice step]
+Let $n \ge 4$, let $q \in \mathbb{Z}_{>0}^n$ with $L = \sum_{i=0}^{n-1} q_i$, and let $N \ge 3$. Then:
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item The support satisfies $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) \mid L$.
+\item The pair $(q, N)$ admits at most one interior spike $j \in \{1, \ldots, n - 2\}$.
+\item If $j \in \{1, \ldots, n - 2\}$ is the unique interior spike of $(q, N)$, then
+\begin{equation}
+H(q, N) = \gcd(L, 2 N d_j(q)).
+\tag{12}
+\end{equation}
+
+\item If $(q, N)$ has no interior spike, then $H(q, N) = s(q, N)$.
+\end{enumerate}
+\end{theorem}
+
+Notice that $\Delta(q) \mid d_j(q)$ always, because $2 q_j - q_{j-1} - q_{j+1} = \delta_{j-1} - \delta_j$, so (12) transparently yields $s(q, N) = \gcd(L, 2 N \Delta(q)) \mid \gcd(L, 2 N d_j(q)) = H(q, N)$. Crucially, however, interior dominance (10) is only necessary and not sufficient for $s(q, N) < H(q, N)$, since $\gcd(L, 2 N d_j(q))$ can still coincide with $\gcd(L, 2 N \Delta(q))$ (and similarly $3 \gcd(L, 2 N(a + c))$ can coincide with $s(q, N)$ at $n = 3$, as for $q = (1, 25, 1)$ whenever $3 \le N \le 8$). Combining Theorems 1.1 and 1.3 immediately yields the exact arithmetic characterization of all exceptional pairs $(q, N)$ with $s(q, N) < H(q, N)$ for all $n \ge 3$ and $N \ge 3$.
+
+\begin{corollary}[Characterization of exceptional pairs]
+Let $n \ge 3$, $q \in \mathbb{Z}_{>0}^n$, and $N \ge 3$.
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item When $n = 3$, writing $a = \min(q_0, q_2)$ and $c = \max(q_0, q_2)$, one has $s(q, N) < H(q, N)$ if and only if either $(N - 1) L + N c < N q_1$ and $\gcd(L, 2 N \Delta(q)) < 3 \gcd(L, 2 N(a + c))$, or $(N - 1) L + N a < N q_1 \le (N - 1) L + N c$, $(N - 2) L + N c < N q_1$, and $3 s(q, N)$ divides each of $3 L$, $6 N(a + c)$, and $2((N - 1) L + N c - N q_1)$ (in which case $H(q, N) = 3 s(q, N)$).
+\item When $n \ge 4$, one has $s(q, N) < H(q, N)$ if and only if there exists an interior spike $j \in \{1, \ldots, n - 2\}$ satisfying (10) together with $\gcd(L, 2 N \Delta(q)) < \gcd(L, 2 N d_j(q))$.
+\end{enumerate}
+\end{corollary}
+
+Our next main result resolves the per-dimension and universal threshold questions of Section~6, Problem 1 (p. 21) of \cite{r5} with exact optimal constants in every single dimension $n \ge 3$.
+
+\begin{theorem}[Sharp per-dimension cutoff $c_*(n) = 1 / n$ and universal cutoff $c_* = 1 / 3$]
+\leavevmode
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item (Sharp per-dimension sufficiency.) For every $n \ge 3$, every primitive positive profile $q \in \mathbb{Z}_{>0}^n$ with $L = \sum_{i=0}^{n-1} q_i$, and every $N \ge 3$, if $N (q_i / L) \ge 1 / n$ for all $0 \le i \le n - 1$, then $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$.
+\item (Exact per-dimension optimality.) For every $n \ge 3$, every real number $c < 1 / n$, and every integer $N_{\min} \ge 3$, there exist an integer $N \ge N_{\min}$ and a primitive positive profile $q \in \mathbb{Z}_{>0}^n$ such that $N (q_i / L) > c$ for all $0 \le i \le n - 1$ and $s(q, N) < H(q, N)$.
+\item (Exact universal sharp constant $c_* = 1 / 3$.) Setting $c = 1 / 3$, for every $n \ge 3$, every primitive positive profile $q \in \mathbb{Z}_{>0}^n$, and every $N \ge 3$, the condition $\min_i N r_i \ge 1 / 3$ implies $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$. Conversely, no real number $c < 1 / 3$ has this property. In particular, the absolute-constant question of Section~6, Problem 1 of \cite{r5} has an affirmative answer, with exact optimal constant $c_* = \sup_{n \ge 3} (1 / n) = 1 / 3$.
+\end{enumerate}
+\end{theorem}
+
+Comparing Theorem~1.5(1) with Theorem~3.1(c)'s bound (8), the sufficient threshold in $N$ drops from $(4 n - 2) L / \min_i q_i$ to $\max\bigl(3, \lceil L / (n \min_i q_i) \rceil\bigr)$, removing a multiplicative factor of $n(4 n - 2) = 4 n^2 - 2 n$ in dimension $n$ (already a factor of $30$ at $n = 3$, $56$ at $n = 4$, and $90$ at $n = 5$). Part 2 of Theorem~1.5 requires a new arithmetic construction for all $n \ge 4$, especially when $n$ is divisible by a high power of $2$: writing $n = 2^e u$ with $e \ge 0$ and $u$ odd, we choose $N \equiv u_0 \pmod 4$ so that $u N \equiv 3 \pmod 4$ and set $q = (1, n N - n + 1 + 2^e, 1, \ldots, 1)$, obtaining $L = n N + 2^e \equiv 0 \pmod{2^{e+2}}$, exact two-adic balance $v_2(2 N \Delta(q)) = e + 1 < e + 2 = v_2(2 N d_1(q))$, hence $H(q, N) = 2 s(q, N) > s(q, N)$ with $N \min_i r_i = N / (n N + 2^e) \to 1 / n$ as $N \to \infty$.
+
+Finally, we specify the exact minimal onset threshold $N_*(q)$ and establish sharp boundary phenomena clarifying both the role of $N \in \{1, 2\}$ and arithmetic coincidences inside the interior-dominance window.
+
+\begin{theorem}[Onset threshold $N_*(q)$ and boundary phenomena]
+For $n \ge 3$ and primitive positive $q \in \mathbb{Z}_{>0}^n$, define
+
+\begin{equation}
+N_*(q) = \inf\bigl\{M \in \mathbb{Z}_{\ge 1} : \text{for all } N \ge M, \; |\mathrm{Supp}(q, N)| \ge 2 \text{ and } H(q, N) = s(q, N)\bigr\}.
+\tag{13}
+\end{equation}
+
+Then $N_*(q)$ is a well-defined positive integer satisfying:
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item For every $N \ge N_*(q)$, one has $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$.
+\item Whenever $M \ge 1$ has that property, $N_*(q) \le M$; in particular, if $N_*(q) \ge 2$, then at $N = N_*(q) - 1$ either $|\mathrm{Supp}(q, N)| < 2$ (so $H(q, N) = 0$) or $s(q, N) < H(q, N)$.
+\item Setting $q_{\min} = \min_{0 \le i \le n-1} q_i \ge 1$, one has
+\begin{equation}
+1 \le N_*(q) \le \max\left(3, \left\lceil \frac{L}{n \, q_{\min}} \right\rceil\right) = \max\left(3, \left\lfloor \frac{L + n \, q_{\min} - 1}{n \, q_{\min}} \right\rfloor\right).
+\tag{14}
+\end{equation}
+
+\end{enumerate}
+Consequently, the threshold $N_*(q)$ is determined by testing the finitely many integers $N$ with $1 \le N < \max\bigl(3, \lceil L / (n q_{\min}) \rceil\bigr)$ using the closed forms (9) and (12) for $N \ge 3$ and direct inspection for $N \in \{1, 2\}$. Moreover:
+
+\begin{itemize}[leftmargin=1.8em]
+\item For $q = (1, 8, 1)$ at $N = 3$, $\mathrm{Supp}(q, 3) = \{12, 18, 42, 72\}$, $s(q, 3) = 2$, and $H(q, 3) = 6$.
+\item For $q = (1, 13, 1, 1)$, $s(q, 3) = 8$, $H(q, 3) = 16$, and $N_*(q) = 4$.
+\item For $q = (1, 1, 12, 1, 1)$, $s(q, 3) = 2$, $H(q, 3) = 4$, and $N_*(q) = 4$.
+\item For $q = (1, 2, 1)$, $\mathrm{Supp}(q, 1) = \{6\}$, $\mathrm{Supp}(q, 2) = \{4, 12\}$ with $s(q, 2) = 4 < 8 = H(q, 2)$ and $N \min_i r_i = 1 / 2 > 1 / 3$ (demonstrating that the hypothesis $N \ge 3$ in Theorem~1.5 is indispensable), and $N_*(q) = 3$ (compared with $N_0(q) = 40$).
+\item For $q = (1, 25, 1)$, two-sided strict interior dominance $(N - 1) L + N < 25 N$ holds for all $3 \le N \le 8$, yet $H(q, N) = s(q, N)$ for every $N \ge 2$ and $N_*(q) = 2$ (compared with $N_0(q) = 270$).
+\end{itemize}
+\end{theorem}
+
+\begin{remark}[Scope and remaining open problems]
+Theorems 1.1, 1.3, 1.5, and 1.6 and Corollary~1.4 resolve Problem 1 of Section~6 (p. 21) of \cite{r5} in full. They are completely disjoint from the uniform-null variance and dispersion results of \cite{r3} and leave open the remaining problems (Problems 2--5) of Section~6 (pp. 21--22) of \cite{r5}, which address algorithmic and distributional questions beyond the finite-sample lattice step. Note also that $N_*(q)$ records the point of permanent stabilization rather than a monotone transition for $N \le 2$: for instance, $q = (1, 13, 1, 1)$ satisfies $H(q, 2) = s(q, 2) = 16$ at $N = 2$ before reverting to $H(q, 3) = 16 > 8 = s(q, 3)$ at $N = 3$ and stabilizing permanently at $N_*(q) = 4$.
+
+\end{remark}
+
+\subsection{Proof architecture and organization}
+
+Section~2 establishes the universal algebraic preliminaries valid for all $n \ge 1$ and $N \ge 0$: the scaling identity $V = L d_r$, the closed form $s(q, N) = \gcd(L, 2 N \Delta(q)) > 0$, the universal divisibility $s(q, N) \mid H(q, N)$, and invariance under index reversal. Section~3 proves Theorem~1.1 by separating the three regimes for $n = 3$ and pairing explicit congruence obstructions modulo $3 \gcd(L, 2 N(a + c))$ or $\gcd(3 L, 6 N(a + c), 2 w)$ with constructive two-bin and three-bin simplex witnesses generating $L$, $2 N(q_1 - a)$, and $2 N(c - q_1)$ whenever both high-dominance conditions fail. Section~4 proves Theorem~1.3 in three stages: first, an unconditional proof that $H(q, N) \mid L$ for every $n \ge 4$ and $N \ge 3$ using an endpoint-and-valley dichotomy on the profile $q$; second, an exact decomposition of $V(x)$ modulo $L$ into a constant baseline plus a sum of sign-flip indicators $\phi_k(x) \in \{0, \pm 2 N \delta_k\}$, enabling single-vertex spikes to extract every non-peak edge and adjacent-pair histograms $(N - k) e_j + k e_{j \pm 1}$ to decouple every local peak that fails (10); and third, uniqueness of interior spikes and synthesis of the collapsed congruence modulo $\gcd(L, 2 N d_j(q))$. Section~5 derives Corollary~1.4 and proves Theorem~1.5, including the Bani\'c--Elezovi\'c three-cell family and the uniform two-adic sharpness family for all $n \ge 4$. Section~6 proves Theorem~1.6, collects benchmark evaluations in Table~1, and discusses boundary behavior. Section~7 records the declaration-by-declaration correspondence with the machine-checked Lean 4 formalization.
+
+\section{Universal Lattice Divisibility and Reversal Symmetry}
+
+Throughout this section let $n \ge 1$, let $q = (q_0, \ldots, q_{n-1}) \in \mathbb{Z}_{\ge 0}^n$ with $L = \sum_{i=0}^{n-1} q_i$, and let $N \in \mathbb{Z}_{\ge 0}$. For every $x \in \mathbb{Z}_{\ge 0}^n$ and every edge index $0 \le j \le n - 2$, define the signed edge quantity
+
+\begin{equation}
+E_j(x) = L(x_{j+1} - x_j) - N \delta_j \in \mathbb{Z}, \qquad \delta_j = q_{j+1} - q_j \in \mathbb{Z},
+\tag{15}
+\end{equation}
+
+so that $V_{q, N}(x) = \sum_{j=0}^{n-2} |E_j(x)|$. When $q \in \mathbb{Z}_{>0}^n$ and $n \ge 3$, any two distinct indices $i \ne k$ leave at least one third index $m \notin \{i, k\}$ with $q_m \ge 1$, so $q_i + q_k < L$ and hence $|\delta_j| < L$ for every $0 \le j \le n - 2$.
+
+By definition of $H(q, N)$ in (7), a nonnegative integer $d$ divides $H(q, N)$ if and only if $d \mid |V_{q, N}(x) - V_{q, N}(y)|$ for all $x, y \in \Sigma_{n, N}$ (equivalently, as integers, $(d : \mathbb{Z}) \mid (V_{q, N}(x) - V_{q, N}(y))$ for all $x, y \in \Sigma_{n, N}$). In particular:
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item For every pair $x, y \in \Sigma_{n, N}$, $(H(q, N) : \mathbb{Z}) \mid (V_{q, N}(x) - V_{q, N}(y))$.
+\item If there exists an integer baseline $B \in \mathbb{Z}$ such that $V_{q, N}(x) \equiv B \pmod{d}$ for every $x \in \Sigma_{n, N}$, then $V_{q, N}(x) - V_{q, N}(y) = (V_{q, N}(x) - B) - (V_{q, N}(y) - B)$ is divisible by $d$ for all $x, y \in \Sigma_{n, N}$, whence $d \mid H(q, N)$.
+\item One has $H(q, N) > 0$ if and only if $|\mathrm{Supp}(q, N)| \ge 2$: if $|\mathrm{Supp}(q, N)| \ge 2$ then there exist $u \ne v$ in $\mathrm{Supp}(q, N)$ with $H(q, N) \mid |u - v| > 0$, while if $|\mathrm{Supp}(q, N)| \le 1$ then every pairwise difference $|u - v|$ vanishes and $H(q, N) = 0$.
+\end{enumerate}
+\begin{proposition}[Scaling identity, gcd formula for $s$, and universal divisibility]
+Let $n \ge 1$, $q \in \mathbb{Z}_{>0}^n$ with $L = \sum_{i=0}^{n-1} q_i > 0$, and $N \in \mathbb{Z}_{\ge 0}$.
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item For every $x \in \mathbb{Z}_{\ge 0}^n$, viewing $r_i = q_i / L \in \mathbb{R}$, one has
+\begin{equation}
+V_{q, N}(x) = L \sum_{j=0}^{n-2} \left|(x_{j+1} - x_j) - N\left(\frac{q_{j+1}}{L} - \frac{q_j}{L}\right)\right|.
+\tag{16}
+\end{equation}
+
+\item The asymptotic lattice step (6) satisfies $s(q, N) = \gcd(L, 2 N \Delta(q))$ and $s(q, N) > 0$.
+\item For every profile $q \in \mathbb{Z}_{\ge 0}^n$ (without requiring positivity) and every $N \in \mathbb{Z}_{\ge 0}$, one has $s(q, N) \mid H(q, N)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For part 1, since $L > 0$ we distribute $L = |L|$ into each absolute value on the right-hand side of (16):
+
+\begin{equation*}
+L \left|(x_{j+1} - x_j) - N\left(\frac{q_{j+1}}{L} - \frac{q_j}{L}\right)\right| = |L(x_{j+1} - x_j) - N(q_{j+1} - q_j)| = |E_j(x)|,
+\end{equation*}
+
+and summing over $0 \le j \le n - 2$ yields $V_{q, N}(x)$.
+
+For part 2, put $M = N \Delta(q)$ and $g = g(q, N) = \gcd(L, M)$. Because $L > 0$, we have $g > 0$, and we may write $L = g L'$ and $M = g M'$ with $\gcd(L', M') = 1$ and $L / g = L'$. Since $2 N \Delta(q) = 2 M = g(2 M')$, factoring out $g$ and using coprimality of $L'$ and $M'$ give
+
+\begin{equation*}
+\gcd(L, 2 N \Delta(q)) = \gcd(g L', g(2 M')) = g \gcd(L', 2 M') = g \gcd(L', 2).
+\end{equation*}
+
+If $L' = L / g$ is odd, then $\gcd(L', 2) = 1$ and the right-hand side is $g$; if $L' = L / g$ is even, then $2 \mid L'$, so $\gcd(L', 2) = 2$ and the right-hand side is $2 g$. In both cases $\gcd(L, 2 N \Delta(q)) = s(q, N)$, and positivity follows from $L > 0$.
+
+For part 3, if $L = 0$ then $g(q, N) = N \Delta(q)$ and the condition $(0 / g) \bmod 2 = 1$ is false, so $s(q, N) = 2 N \Delta(q)$; moreover, for any $x \in \Sigma_{n, N}$ we have $V_{q, N}(x) = \sum_{j=0}^{n-2} |-N \delta_j| = N \sum_{j=0}^{n-2} |\delta_j|$, which is independent of $x$, so $V_{q, N}(x) - V_{q, N}(y) = 0$ and $s(q, N) \mid H(q, N)$ trivially. Assume now $L > 0$, so $g = \gcd(L, N \Delta(q)) > 0$. Every edge term satisfies $g \mid L$ and $g \mid N \Delta(q) \mid N \delta_j$, hence $g \mid E_j(x)$ and therefore $g \mid |E_j(x)|$ for every $0 \le j \le n - 2$. Thus $g \mid V_{q, N}(x)$ for all $x \in \Sigma_{n, N}$. If $(L / g)$ is odd, then $s(q, N) = g$ divides every $V_{q, N}(x) - V_{q, N}(y)$, so $s(q, N) \mid H(q, N)$. Suppose instead that $L / g$ is even, so $2 g \mid L$ and $s(q, N) = 2 g$. For every integer $m$, $|m| - m \in \{0, -2 m\}$ is an even multiple of $m$; since $g \mid E_j(x)$, it follows that $2 g \mid (|E_j(x)| - E_j(x))$ for every $j$. Summing over $0 \le j \le n - 2$ and telescoping both $\sum_{j=0}^{n-2} (x_{j+1} - x_j) = x_{n-1} - x_0$ and $\sum_{j=0}^{n-2} \delta_j = q_{n-1} - q_0$ give
+
+\begin{equation*}
+V_{q, N}(x) \equiv \sum_{j=0}^{n-2} E_j(x) = L(x_{n-1} - x_0) - N(q_{n-1} - q_0) \equiv -N(q_{n-1} - q_0) \pmod{2 g},
+\end{equation*}
+
+because $2 g \mid L$. The residue $-N(q_{n-1} - q_0) \bmod 2 g$ does not depend on $x \in \Sigma_{n, N}$, so $2 g \mid H(q, N)$.
+
+\end{proof}
+
+\begin{lemma}[Sufficient divisibility criterion for $H = s$ and reversal invariance]
+Let $n \ge 1$, $q \in \mathbb{Z}_{>0}^n$, and $N \in \mathbb{Z}_{\ge 0}$.
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item If $H(q, N) \mid L$ and $(H(q, N) : \mathbb{Z}) \mid 2 N \delta_j$ for every $0 \le j \le n - 2$, then $H(q, N) = s(q, N)$.
+\item Define the reversed profile $\widetilde{q}_i = q_{n-1-i}$ for $0 \le i \le n - 1$. Then $L(\widetilde{q}) = L(q)$, $\Delta(\widetilde{q}) = \Delta(q)$, $s(\widetilde{q}, N) = s(q, N)$, $\mathrm{Supp}(\widetilde{q}, N) = \mathrm{Supp}(q, N)$, and $H(\widetilde{q}, N) = H(q, N)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For part 1, passing to absolute values yields $H(q, N) \mid 2 N |\delta_j|$ for each $0 \le j \le n - 2$, so $H(q, N) \mid \gcd_{0 \le j \le n-2} (2 N |\delta_j|) = 2 N \Delta(q)$. Combined with $H(q, N) \mid L$, this gives $H(q, N) \mid \gcd(L, 2 N \Delta(q)) = s(q, N)$, and antisymmetry with Proposition~2.1(3) yields $H(q, N) = s(q, N)$.
+
+For part 2, the involution $i \mapsto n - 1 - i$ preserves $\sum_i q_i$ and $\Sigma_{n, N}$, while the edge involution $j \mapsto n - 2 - j$ maps $\widetilde{q}_{j+1} - \widetilde{q}_j = q_{n-2-j} - q_{n-1-j} = -\delta_{n-2-j}$ and $E_j^{\widetilde{q}}(\widetilde{x}) = -E_{n-2-j}^q(x)$, preserving absolute values and hence preserving $\Delta$, $s$, $V$, $\mathrm{Supp}$, and $H$.
+
+\end{proof}
+
+\section{Exact Three-Regime Formula for Three Cells}
+
+We now prove Theorem~1.1. Let $q = (q_0, q_1, q_2) \in \mathbb{Z}_{>0}^3$ and $N \ge 3$. By Lemma~2.2(2), reversing $q$ exchanges $q_0$ and $q_2$ while fixing $q_1$, $a = \min(q_0, q_2)$, $c = \max(q_0, q_2)$, $L = q_0 + q_1 + q_2$, $s(q, N)$, $\mathrm{Supp}(q, N)$, and $H(q, N)$. We may therefore assume without loss of generality that $q_0 \le q_2$, and write $(a, b, c) = (q_0, q_1, q_2)$ with $0 < a \le c$, $0 < b$, and $L = a + b + c$. For every $x = (x_0, x_1, x_2) \in \Sigma_{3, N}$,
+
+\begin{equation}
+V(x_0, x_1, x_2) = |L(x_1 - x_0) - N(b - a)| + |L(x_2 - x_1) - N(c - b)|.
+\tag{17}
+\end{equation}
+
+We record two universal evaluations on $\Sigma_{3, N}$. First, at $x = (0, N, 0)$, we have $L N - N(b - a) = N(2 a + c) > 0$ and $-L N - N(c - b) = -N(a + 2 c) < 0$, so
+
+\begin{equation}
+V(0, N, 0) = N(2 a + c) + N(a + 2 c) = 3 N(a + c).
+\tag{18}
+\end{equation}
+
+Second, whenever $x = (x_0, x_1, x_2) \in \Sigma_{3, N}$ enters the minus-plus sign branch $L(x_1 - x_0) - N(b - a) \le 0$ and $L(x_2 - x_1) - N(c - b) \ge 0$, substituting $x_0 + x_2 = N - x_1$ and $2 b - a - c = 2 L - 3(a + c)$ gives
+
+\begin{equation}
+\begin{aligned}
+V(x_0, x_1, x_2) &= \bigl(N(b - a) - L(x_1 - x_0)\bigr) + \bigl(L(x_2 - x_1) - N(c - b)\bigr) \\
+&= L(N - 3 x_1) + N(2 L - 3(a + c)) = 3 L(N - x_1) - 3 N(a + c).
+\end{aligned}
+\tag{19}
+\end{equation}
+
+Note the geometric meaning of (19): as long as a histogram remains in the minus-plus branch, $V(x)$ depends only on $x_1$ and changes in steps of $3 L$, whereas comparing (19) with the unique peak histogram (18) shifts the constant term by $6 N(a + c)$ and satisfies $V(x) - V(0, N, 0) = 3 L(N - x_1) - 6 N(a + c)$.
+
+\begin{lemma}[Regime 1: two-sided strict interior dominance]
+Assume $0 < a \le c$, $N \ge 3$, and $(N - 1) L + N c < N b$. Then $H(q, N) = 3 \gcd(L, 2 N(a + c)) > 0$.
+
+\end{lemma}
+
+\begin{proof}
+Set $h = 3 \gcd(L, 2 N(a + c))$ and $H = H(q, N)$. To prove $H \mid h$, observe first that $N(b - a) \ge N(b - c) > (N - 1) L$. Hence both $(N, 0, 0)$ and $(N - 1, 1, 0)$ satisfy the minus-plus conditions of (19): for $(N, 0, 0)$, $L(-N) - N(b - a) < 0$ and $0 - N(c - b) = N(b - c) > 0$; for $(N - 1, 1, 0)$, $L(2 - N) - N(b - a) < 0$ (as $2 - N \le -1$) and $L(-1) - N(c - b) = N(b - c) - L > (N - 2) L > 0$. By (19),
+
+\begin{equation}
+V(N, 0, 0) = 3 N L - 3 N(a + c), \qquad V(N - 1, 1, 0) = 3(N - 1) L - 3 N(a + c).
+\tag{20}
+\end{equation}
+
+Their difference is $3 L$, so $H \mid 3 L$. Also $V(N, 0, 0) - V(0, N, 0) = 3 N L - 6 N(a + c)$ by (18) and (20), so subtracting $N(3 L)$ gives $H \mid 6 N(a + c) = 3 \cdot 2 N(a + c)$. Thus $H \mid \gcd(3 L, 3 \cdot 2 N(a + c)) = h$.
+
+Conversely, to prove $h \mid H$, we show $V(x) \equiv 3 N(a + c) \pmod{h}$ for every $x \in \Sigma_{3, N}$. If $x_1 = N$, then $x = (0, N, 0)$ and $V(x) = 3 N(a + c)$ by (18). If $x_1 \le N - 1$, then $x_1 - x_0 \le N - 1$ and $x_2 - x_1 \ge -(N - 1)$, so $L(x_1 - x_0) \le (N - 1) L < N(b - c) \le N(b - a)$ and $L(x_2 - x_1) \ge -(N - 1) L > -N(b - c) = N(c - b)$. Hence $x$ lies in the minus-plus branch (19), yielding $V(x) - 3 N(a + c) = 3 L(N - x_1) - 6 N(a + c)$, which is divisible by $h$ since $h \mid 3 L$ and $h \mid 6 N(a + c)$. Therefore $H = h > 0$.
+
+\end{proof}
+
+\begin{lemma}[Regime 2: asymmetric intermediate dominance]
+Assume $0 < a \le c$, $N \ge 3$, $(N - 1) L + N a < N b \le (N - 1) L + N c$, and $(N - 2) L + N c < N b$. Set $w = (N - 1) L + N c - N b \in \mathbb{Z}_{\ge 0}$. Then
+
+\begin{equation}
+H(q, N) = \gcd(3 L, 6 N(a + c), 2 w) > 0.
+\tag{21}
+\end{equation}
+
+\end{lemma}
+
+\begin{proof}
+Set $h = \gcd(3 L, 6 N(a + c), 2 w)$ and $H = H(q, N)$. We evaluate $V$ at the four histograms $(0, N - 1, 1)$, $(N, 0, 0)$, $(N - 1, 1, 0)$, and $(1, N - 1, 0)$ in $\Sigma_{3, N}$:
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item For $(0, N - 1, 1)$, $L(N - 1) - N(b - a) < 0$ and $L(2 - N) - N(c - b) = N(b - c) - (N - 2) L > 0$ by hypothesis, so (19) gives $V(0, N - 1, 1) = 3 L - 3 N(a + c)$.
+\item For $(N, 0, 0)$ and $(N - 1, 1, 0)$, since $N \ge 3$ implies $2 - N \le -1$ and $N(b - c) > (N - 2) L \ge L$, both lie in (19), giving $V(N, 0, 0) = 3 N L - 3 N(a + c)$ and $V(N - 1, 1, 0) = 3(N - 1) L - 3 N(a + c)$.
+\item For $(1, N - 1, 0)$, $L(N - 2) - N(b - a) < 0$, while $L(1 - N) - N(c - b) = -((N - 1) L + N c - N b) = -w \le 0$. Thus $(1, N - 1, 0)$ lies in the minus-minus sign branch, and
+\begin{equation}
+\begin{aligned}
+V(1, N - 1, 0) &= \bigl(N(b - a) - L(N - 2)\bigr) + w \\
+&= \bigl(3 L - 3 N(a + c)\bigr) + 2 w,
+\end{aligned}
+\tag{22}
+\end{equation}
+
+\end{enumerate}
+as follows by substituting $w = (N - 1) L + N c - N b$ and $L = a + b + c$.
+
+Now take pairwise differences in $\mathrm{Supp}(q, N)$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item $V(N, 0, 0) - V(N - 1, 1, 0) = 3 L$, so $H \mid 3 L$;
+\item $V(1, N - 1, 0) - V(0, N - 1, 1) = 2 w$, so $H \mid 2 w$;
+\item $V(0, N - 1, 1) - V(0, N, 0) = 3 L - 6 N(a + c)$, so subtracting $3 L$ gives $H \mid 6 N(a + c)$.
+\end{itemize}
+Hence $H \mid h$. Conversely, let $x = (x_0, x_1, x_2) \in \Sigma_{3, N}$; we verify $V(x) \equiv 3 N(a + c) \pmod{h}$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item If $x_1 = N$, then $x = (0, N, 0)$ and $V(x) = 3 N(a + c)$.
+\item If $x = (1, N - 1, 0)$, then (22) gives $V(x) - 3 N(a + c) = 3 L - 6 N(a + c) + 2 w \equiv 0 \pmod{h}$.
+\item In all remaining cases, $x_1 \le N - 1$ and $x_2 - x_1 \ge -(N - 2)$ (since $x_2 - x_1 = -(N - 1)$ with $x_0 + x_1 + x_2 = N$ forces $x_2 = 0$, $x_1 = N - 1$, and $x_0 = 1$). Then $L(x_1 - x_0) \le (N - 1) L < N(b - a)$ and $L(x_2 - x_1) \ge -(N - 2) L > -N(b - c) = N(c - b)$, so (19) gives $V(x) - 3 N(a + c) = 3 L(N - x_1) - 6 N(a + c) \equiv 0 \pmod{h}$.
+\end{itemize}
+Thus $h \mid H$, and antisymmetry yields $H = h > 0$ (since $3 L > 0$).
+
+\end{proof}
+
+\begin{lemma}[Regime 3: complementary domain]
+Assume $0 < a \le c$, $N \ge 3$, $N b \le (N - 1) L + N c$, and at least one of $N b \le (N - 1) L + N a$ or $N b \le (N - 2) L + N c$ holds. Then $H(q, N) = s(q, N) > 0$.
+
+\end{lemma}
+
+\begin{proof}
+Set $H = H(q, N)$. By Lemma~2.2(1), it suffices to prove $(H : \mathbb{Z}) \mid L$, $(H : \mathbb{Z}) \mid 2 N(b - a)$, and $(H : \mathbb{Z}) \mid 2 N(c - b)$. We partition the complementary domain into three exhaustive cases.
+
+\emph{Case 1: $(N - 2) L + N c < N b$ and $N b \le (N - 1) L + N a$.} (Since $a \le c$, this also gives $N b \le (N - 1) L + N c$.) Exactly as in Lemma~3.1, both $(N, 0, 0)$ and $(N - 1, 1, 0)$ lie in the minus-plus branch (19) because $N(b - a) \ge N(b - c) > (N - 2) L \ge L$, so $V(N, 0, 0) = 3 N L - 3 N(a + c)$, $V(N - 1, 1, 0) = 3(N - 1) L - 3 N(a + c)$, and hence $H \mid 3 L$. Consider next $(0, N - 1, 1)$ and $(1, N - 1, 0)$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item At $(0, N - 1, 1)$, $L(N - 1) - N(b - a) \ge 0$ (since $N b \le (N - 1) L + N a$) and $L(2 - N) - N(c - b) = N(b - c) - (N - 2) L > 0$, placing $(0, N - 1, 1)$ in the plus-plus branch with $V(0, N - 1, 1) = L - N(c - a)$.
+\item At $(1, N - 1, 0)$, $L(N - 2) - N(b - a) \le L(N - 2) - N(b - c) < 0$ and $L(1 - N) - N(c - b) = N(b - c) - (N - 1) L \le 0$, placing $(1, N - 1, 0)$ in the minus-minus branch with $V(1, N - 1, 0) = L + N(c - a)$.
+\end{itemize}
+Summing the two differences $V(0, N - 1, 1) - V(0, N, 0)$ and $V(1, N - 1, 0) - V(N, 0, 0)$ yields
+
+\begin{equation*}
+\bigl(L - N(c - a) - 3 N(a + c)\bigr) + \bigl(L + N(c - a) - (3 N L - 3 N(a + c))\bigr) = 2 L - N(3 L).
+\end{equation*}
+
+Adding $N(3 L)$ shows that $H \mid 2 L$, and therefore $H \mid (3 L - 2 L) = L$. Finally, using $L = a + b + c$,
+
+\begin{equation*}
+\begin{aligned}
+V(1, N - 1, 0) - V(0, N, 0) &= L + N(c - a) - 3 N(a + c) \\
+&= L - 2 N(a + b + c) + 2 N(b - a) = (1 - 2 N) L + 2 N(b - a),
+\end{aligned}
+\end{equation*}
+
+so $H \mid 2 N(b - a)$, and
+
+\begin{equation*}
+V(0, N - 1, 1) - V(0, N, 0) = L - N(c - a) - 3 N(a + c) = L - 2 N L + 2 N(b - c),
+\end{equation*}
+
+so $H \mid 2 N(c - b)$.
+
+\emph{Case 2: $N b \le (N - 2) L + N c$ and $c \le b$.} Set $u = N(b - c) \ge 0$ and $v = N(b - a) \ge u$, so $u \le (N - 2) L$. Define the integer $k_{\mathrm{hi}} = \lfloor (N L - u) / L \rfloor$. Since $u \le (N - 2) L$, we have $2 \le k_{\mathrm{hi}} \le N$, $k_{\mathrm{hi}} L + u \le N L$, and $N L - u < (k_{\mathrm{hi}} + 1) L$. We claim that $N L \le 2 k_{\mathrm{hi}} L + v$: if $k_{\mathrm{hi}} \ge 3$, then $k_{\mathrm{hi}} + 1 \le 2 k_{\mathrm{hi}}$, so $N L \le (k_{\mathrm{hi}} + 1) L + u \le 2 k_{\mathrm{hi}} L + v$; if $k_{\mathrm{hi}} = 2$, then $N L < 3 L + u \le 4 L + v = 2 k_{\mathrm{hi}} L + v$ because $u \le v$.
+
+For every integer $0 \le k \le N$ obeying the two inequalities $k L + u \le N L$ and $N L \le 2 k L + v$, the histogram $(k, N - k, 0) \in \Sigma_{3, N}$ satisfies $L((N - k) - k) - v = N L - 2 k L - v \le 0$ and $L(0 - (N - k)) + u = k L + u - N L \le 0$, so it lies in the minus-minus branch:
+
+\begin{equation}
+V(k, N - k, 0) = (v - (N - 2 k) L) + ((N - k) L - u) = k L + N(c - a).
+\tag{23}
+\end{equation}
+
+Moreover, $(N, 0, 0)$ lies in the minus-plus branch (19) because $-N L \le 0 \le v$ and $0 \ge -u$, giving $V(N, 0, 0) = 3 N L - 3 N(a + c)$. We deduce $H \mid L$ by testing $k_{\mathrm{hi}} - 1$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item If $N L \le 2(k_{\mathrm{hi}} - 1) L + v$, then both $k_{\mathrm{hi}}$ and $k_{\mathrm{hi}} - 1$ satisfy the hypotheses of (23), and $V(k_{\mathrm{hi}}, N - k_{\mathrm{hi}}, 0) - V(k_{\mathrm{hi}} - 1, N - k_{\mathrm{hi}} + 1, 0) = L$, so $H \mid L$.
+\item If $2(k_{\mathrm{hi}} - 1) L + v < N L$, then $k_{\mathrm{hi}}$ must equal $2$ (for $k_{\mathrm{hi}} \ge 3$ implies $k_{\mathrm{hi}} + 1 \le 2(k_{\mathrm{hi}} - 1)$, giving $N L < (k_{\mathrm{hi}} + 1) L + u \le 2(k_{\mathrm{hi}} - 1) L + v$, a contradiction). Substituting $k_{\mathrm{hi}} = 2$ gives $v < (N - 2) L$ and $(N - 3) L < u \le (N - 2) L$. Then $(1, N - 1, 0)$ has $L(N - 2) - v > 0$ and $-L(N - 1) + u \le -L < 0$, so $V(1, N - 1, 0) = (N - 2) L - v + (N - 1) L - u = 3 N(a + c) - 3 L$ and $V(0, N, 0) - V(1, N - 1, 0) = 3 L$, yielding $H \mid 3 L$. Next, (23) at $k = 2$ gives $V(2, N - 2, 0) = 2 L + N(c - a)$, while $(0, N - 2, 2)$ has $L(N - 2) - v > 0$ and $L(4 - N) + u > L > 0$, giving $V(0, N - 2, 2) = 2 L - N(c - a)$. Adding $(V(2, N - 2, 0) - V(0, N, 0)) + (V(0, N - 2, 2) - V(N, 0, 0)) + (N - 1)(3 L) = 4 L - 3 N L + 3(N - 1) L = L$ proves $H \mid L$.
+\end{itemize}
+With $H \mid L$ established and $V(k_{\mathrm{hi}}, N - k_{\mathrm{hi}}, 0) = k_{\mathrm{hi}} L + N(c - a)$ from (23), we compute
+
+\begin{equation*}
+\bigl(V(k_{\mathrm{hi}}, N - k_{\mathrm{hi}}, 0) - V(0, N, 0)\bigr) + (2 N - k_{\mathrm{hi}}) L = N(c - a) - 3 N(a + c) + 2 N(a + b + c) = 2 N(b - a),
+\end{equation*}
+
+\begin{equation*}
+\bigl(V(k_{\mathrm{hi}}, N - k_{\mathrm{hi}}, 0) - V(N, 0, 0)\bigr) + (N - k_{\mathrm{hi}}) L = N(c - a) + 3 N(a + c) - 2 N(a + b + c) = 2 N(c - b),
+\end{equation*}
+
+so $H \mid 2 N(b - a)$ and $H \mid 2 N(c - b)$.
+
+\emph{Case 3: $b < c$.} First evaluate $V(N, 0, 0)$: since $-N L - N(b - a) = -N(2 b + c) < 0$ and $0 - N(c - b) < 0$, we have $V(N, 0, 0) = N L + N(c - a)$.
+
+If $a \le b$, then $(N - 1, 1, 0)$ has $L(2 - N) - N(b - a) \le 0$ (as $N \ge 3$) and $-L - N(c - b) < 0$, so $V(N - 1, 1, 0) = (N - 1) L + N(c - a)$ and $V(N, 0, 0) - V(N - 1, 1, 0) = L$, whence $H \mid L$. Furthermore, $(0, 0, N)$ has $0 - N(b - a) \le 0$ and $N L - N(c - b) > 0$, so $V(0, 0, N) = N L + N(b - a) - N(c - b)$. Consequently, $\bigl(V(N, 0, 0) - V(0, N, 0)\bigr) + N L = 2 N(b - a)$ and $V(N, 0, 0) - V(0, 0, N) = 2 N(c - b)$, giving both edge divisibilities.
+
+If $b < a$, we first establish $H \mid L$. When $N(a - b) \le (N - 2) L$, the histogram $(N - 1, 1, 0)$ still obeys $L(2 - N) + N(a - b) \le 0$ and $-L - N(c - b) < 0$, giving $V(N - 1, 1, 0) = (N - 1) L + N(c - a)$ and $V(N, 0, 0) - V(N - 1, 1, 0) = L$. When $(N - 2) L < N(a - b)$, note that $2(a - b) < a + c < a + b + c = L$ (since $a \le c$ and $b > 0$); if $N \ge 4$, then $2(N - 2) L < 2 N(a - b) \le N L \le 2(N - 2) L$, a contradiction. Thus $N = 3$ and $L < 3(a - b) < 2 L$, while $3(c - b) \ge 3(a - b) > L$. Computing at $N = 3$ gives $V(2, 1, 0) = (-L + 3(a - b)) + (L + 3(c - b)) = 3(a + c - 2 b)$, $V(1, 2, 0) = (L + 3(a - b)) + (2 L + 3(c - b)) = 3 L + 3(a + c - 2 b)$, and $V(2, 0, 1) = (2 L - 3(a - b)) + (3(c - b) - L) = L + 3(c - a)$ (as $-2 L + 3(a - b) < 0$ and $L - 3(c - b) < 0$). Hence $V(1, 2, 0) - V(2, 1, 0) = 3 L$ and $V(3, 0, 0) - V(2, 0, 1) = 2 L$, so $H \mid (3 L - 2 L) = L$. Finally, for all $N \ge 3$ with $b < a \le c$, $(0, 0, N)$ lies in the plus-plus branch ($N(a - b) > 0$ and $N L - N(c - b) > 0$) with $V(0, 0, N) = N L - N(c - a)$, yielding $\bigl(V(N, 0, 0) - V(0, N, 0)\bigr) + N L = 2 N(b - a)$ and $\bigl(V(0, N, 0) - V(0, 0, N)\bigr) - N L = 3 N(a + c) + N(c - a) - 2 N(a + b + c) = 2 N(c - b)$, so $H \mid 2 N(b - a)$ and $H \mid 2 N(c - b)$.
+
+\end{proof}
+
+\begin{proof}[Proof of Theorem~1.1]
+Combining Lemma~2.2(2) with Lemmas 3.1, 3.2, and 3.3 yields the exact closed form (9) and shows that $H(q, N) > 0$ in all three regimes, so $|\mathrm{Supp}(q, N)| \ge 2$ everywhere. It remains to verify that in Regime 2 one always has $H(q, N) \in \{s(q, N), 3 s(q, N)\}$. Set $H = \gcd(3 L, 6 N(a + c), 2 w)$ with $w = (N - 1) L + N c - N q_1 \ge 0$, and $s = s(q, N) = \gcd(L, 2 N \Delta(q)) > 0$. By Proposition~2.1(3), $s \mid H$. On the other hand, $H$ divides $3 L$, $6 N(a + c)$, and $2 w$, hence $H$ divides
+
+\begin{equation*}
+3(2 w) - 2(N - 1)(3 L) = 6 N(c - q_1) = 3 \cdot 2 N(c - q_1)
+\end{equation*}
+
+and therefore also divides (using $L = a + q_1 + c$)
+
+\begin{equation*}
+4 N(3 L) - 3 \cdot 6 N(a + c) + 6 N(c - q_1) = 6 N(q_1 - a) = 3 \cdot 2 N(q_1 - a).
+\end{equation*}
+
+Since $\{|q_1 - q_0|, |q_2 - q_1|\} = \{|q_1 - a|, |c - q_1|\}$, it follows that $H \mid 3 \cdot 2 N |\delta_j|$ for $j \in \{0, 1\}$, hence $H \mid 3 \cdot 2 N \Delta(q)$. Combined with $H \mid 3 L$, this yields $H \mid \gcd(3 L, 3 \cdot 2 N \Delta(q)) = 3 s$. Writing $H = s k$ with $k \ge 1$ gives $k \mid 3$, and because $3$ is prime we obtain $k \in \{1, 3\}$, that is, $H \in \{s, 3 s\}$.
+
+\end{proof}
+
+\section{Exact Two-Regime Formula for Four and More Cells}
+
+Throughout this section let $n \ge 4$, let $q = (q_0, \ldots, q_{n-1}) \in \mathbb{Z}_{>0}^n$ with $L = \sum_{i=0}^{n-1} q_i$, and let $N \ge 3$. Write $e_i \in \mathbb{Z}_{\ge 0}^n$ for the $i$-th standard basis vector and recall that $E_k(x) = L(x_{k+1} - x_k) - N \delta_k$ with $|\delta_k| < L$ for all $0 \le k \le n - 2$.
+
+\subsection{Unconditional divisibility \texorpdfstring{$H(q, N) \mid L$}{H(q, N)  L}}
+
+Unlike $n = 3$, four or more cells always contain two histograms whose scaled centered discrete total variations differ by exactly $L$ (or whose differences generate $L$). The key observation is that shifting one unit of mass between a vertex and a neighbor alters at most three edge terms, while shifting one unit from a boundary cell $0$ or $n - 1$ to an interior cell $r$ with $2 \le r \le n - 2$ decouples the boundary edge from the local neighborhood of $r$.
+
+\begin{proposition}[Unconditional divisibility of $L$ for $n \ge 4$]
+For every $n \ge 4$, every $q \in \mathbb{Z}_{>0}^n$, and every $N \ge 3$, one has $H(q, N) \mid L$.
+
+\end{proposition}
+
+\begin{proof}
+Set $H = H(q, N)$. By Lemma~2.2(2), replacing $q$ by its reversal if $q_0 > q_{n-1}$, we may assume $q_0 \le q_{n-1}$. Outside any specified set $T \subseteq \{0, \ldots, n - 2\}$ on which $E_k(x) = E_k(y)$, we have $V(x) - V(y) = \sum_{k \in T} (|E_k(x)| - |E_k(y)|)$. We divide into two main cases according to the sign of $\delta_0 = q_1 - q_0$.
+
+\emph{Case 1: $q_0 \ge q_1$.} Compare $x = N e_0$ and $y = (N - 1) e_0 + e_1$, which agree on all edges outside $\{0, 1\}$. Since $q_1 \le q_0$, we have $-\delta_0 = q_0 - q_1 \ge 0$, while $E_1(x) = -N \delta_1$ and $E_1(y) = -L - N \delta_1$.
+
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Subcase 1a: $q_1 \le q_2$.} Here $\delta_1 = q_2 - q_1 \ge 0$, $E_0(x) = -N L + N(q_0 - q_1) = -N(L - q_0 + q_1) < 0$, $E_1(x) = -N \delta_1 \le 0$, and $E_1(y) = -L - N \delta_1 < 0$, so $|E_1(x)| - |E_1(y)| = -L$. If $N(q_0 - q_1) \le (N - 2) L$, then $E_0(y) = -(N - 2) L + N(q_0 - q_1) \le 0$, giving $|E_0(x)| - |E_0(y)| = 2 L$ and $V(x) - V(y) = 2 L - L = L$, so $H \mid L$. Suppose instead that $(N - 2) L < N(q_0 - q_1)$. Since $q_0 \le q_{n-1}$, we have $2(q_0 - q_1) < 2 q_0 \le q_0 + q_{n-1} < L$; if $N \ge 4$, then $2(N - 2) L < 2 N(q_0 - q_1) < N L \le 2(N - 2) L$, a contradiction. Thus $N = 3$ and $L < 3(q_0 - q_1) < 2 L$. Comparing $u = e_0 + 2 e_1$ and $v = 2 e_0 + e_1$ (which agree outside $\{0, 1\}$) gives $E_0(u) = L + 3(q_0 - q_1) > 0$, $E_0(v) = -L + 3(q_0 - q_1) > 0$, $E_1(u) = -2 L - 3 \delta_1 < 0$, and $E_1(v) = -L - 3 \delta_1 < 0$, so $V(u) - V(v) = 2 L + L = 3 L$ and $H \mid 3 L$. Next, since $n \ge 4$, the three cells $0$, $n - 2$, and $n - 1$ are distinct, so $q_0 + q_{n-2} + q_{n-1} \le L$; combined with $q_{n-1} \ge q_0 > L / 3$, this forces $q_{n-2} < L / 3 < q_{n-1} < 2 L / 3$ and hence $0 < 3 \delta_{n-2} < 2 L$. Comparing $z_1 = 3 e_{n-1}$ and $z_2 = e_0 + 2 e_{n-1}$ (which agree outside $\{0, n - 2\}$) gives $E_0(z_1) = 3(q_0 - q_1) > 0$, $E_0(z_2) = -L + 3(q_0 - q_1) > 0$, $E_{n-2}(z_1) = 3 L - 3 \delta_{n-2} > 0$, and $E_{n-2}(z_2) = 2 L - 3 \delta_{n-2} > 0$, so $V(z_1) - V(z_2) = L + L = 2 L$. Hence $H \mid 2 L$, and therefore $H \mid (3 L - 2 L) = L$.
+\item \emph{Subcase 1b: $q_2 < q_1$ (so $q_0 \ge q_1 > q_2$).} Because $q_{n-1} \ge q_0 > q_2$, the profile cannot decrease all the way to $n - 1$: choosing the least $m \in \{2, \ldots, n - 2\}$ with $q_m \le q_{m+1}$ satisfies $q_{m-1} > q_m \le q_{m+1}$ (since $q_1 > q_2$ settles $m = 2$, and minimality of $m$ implies $q_{m-1} > q_m$ for $m > 2$). Compare $u' = N e_0$ and $v' = (N - 1) e_0 + e_m$, which agree on all edges outside the three distinct indices $\{0, m - 1, m\}$ (since $m \ge 2$ implies $m - 1 \ge 1 > 0$). On edge $0$, $E_0(u') = -N L + N(q_0 - q_1) < 0$ and $E_0(v') = -(N - 1) L + N(q_0 - q_1) < 0$ (since $q_0 - q_1 \le q_0 < L / 2$, so $N(q_0 - q_1) < \frac{N}{2} L \le (N - 1) L$ for $N \ge 3$), giving $|E_0(u')| - |E_0(v')| = L$. On edge $m - 1$, $E_{m-1}(u') = N(q_{m-1} - q_m) > 0$ and $E_{m-1}(v') = L + N(q_{m-1} - q_m) > 0$, giving $|E_{m-1}(u')| - |E_{m-1}(v')| = -L$. On edge $m$, $\delta_m = q_{m+1} - q_m \ge 0$, so $E_m(u') = -N \delta_m \le 0$ and $E_m(v') = -L - N \delta_m < 0$, giving $|E_m(u')| - |E_m(v')| = -L$. Summing yields $V(u') - V(v') = L - L - L = -L$, so $H \mid L$.
+\end{itemize}
+\emph{Case 2: $q_0 < q_1$.} Here $\delta_0 = q_1 - q_0 > 0$, so for every pair $(u, v) = (N e_0, (N - 1) e_0 + e_r)$ with $2 \le r \le n - 1$ we have $E_0(u) = -N L - N \delta_0 < 0$ and $E_0(v) = -(N - 1) L - N \delta_0 < 0$, giving $|E_0(u)| - |E_0(v)| = L$. We split into three subcases:
+
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Subcase 2a: $q_1 \le q_2$.} Compare $u = N e_0$ and $v = (N - 1) e_0 + e_1$, agreeing outside $\{0, 1\}$. We have $E_0(u) = -N L - N \delta_0 < 0$, $E_0(v) = -(N - 2) L - N \delta_0 < 0$ (giving $+2 L$), and $E_1(u) = -N \delta_1 \le 0$, $E_1(v) = -L - N \delta_1 < 0$ (giving $-L$), so $V(u) - V(v) = 2 L - L = L$ and $H \mid L$.
+\item \emph{Subcase 2b: $q_2 < q_1$ and there exists an interior valley $r \in \{2, \ldots, n - 2\}$ with $q_r < q_{r-1}$ and $q_r \le q_{r+1}$.} Compare $u = N e_0$ and $v = (N - 1) e_0 + e_r$, agreeing outside the three distinct edges $\{0, r - 1, r\}$. As noted above, edge $0$ contributes $+L$; edge $r - 1$ has $-\delta_{r-1} = q_{r-1} - q_r > 0$, so $E_{r-1}(u) = -N \delta_{r-1} > 0$ and $E_{r-1}(v) = L - N \delta_{r-1} > 0$, contributing $-L$; edge $r$ has $\delta_r \ge 0$, so $E_r(u) = -N \delta_r \le 0$ and $E_r(v) = -L - N \delta_r < 0$, contributing $-L$. Thus $V(u) - V(v) = L - L - L = -L$ and $H \mid L$.
+\item \emph{Subcase 2c: $q_2 < q_1$ and no such valley exists in $\{2, \ldots, n - 2\}$.} By induction on $m \in \{2, \ldots, n - 1\}$, we obtain strict decrease $q_1 > q_2 > \ldots > q_{n-1}$ (if $q_{m-1} > q_m$ for $2 \le m \le n - 2$, absence of a valley at $m$ forces $q_{m+1} < q_m$). In particular, since $n \ge 4$, we have $q_{n-3} > q_{n-2} > q_{n-1}$. Compare $u = N e_{n-1}$ and $v = (N - 1) e_{n-1} + e_{n-2}$, agreeing outside $\{n - 3, n - 2\}$: on edge $n - 3$, $E_{n-3}(u) = N(q_{n-3} - q_{n-2}) > 0$ and $E_{n-3}(v) = L + N(q_{n-3} - q_{n-2}) > 0$ (contributing $-L$); on edge $n - 2$, $E_{n-2}(u) = N L + N(q_{n-2} - q_{n-1}) > 0$ and $E_{n-2}(v) = (N - 2) L + N(q_{n-2} - q_{n-1}) > 0$ (contributing $+2 L$). Hence $V(u) - V(v) = -L + 2 L = L$ and $H \mid L$.
+\end{itemize}
+\end{proof}
+
+\subsection{Sign-flip indicator calculus modulo \texorpdfstring{$L$}{L} and local peak separation}
+
+Once $H(q, N) \mid L$ is known, every multiple of $L$ in $V_{q, N}(x)$ drops out modulo $H(q, N)$, reducing $V_{q, N}(x)$ to a transparent linear combination of edge sign-flip indicators. For each edge $0 \le k \le n - 2$ and each $x \in \mathbb{Z}_{\ge 0}^n$, define
+
+\begin{equation}
+\phi_k(x) = \begin{cases} -2 N \delta_k & \text{if } \delta_k > 0 \text{ and } E_k(x) > 0, \\ 2 N \delta_k & \text{if } \delta_k < 0 \text{ and } E_k(x) < 0, \\ 0 & \text{otherwise,} \end{cases}
+\tag{24}
+\end{equation}
+
+and define the pure edge weights
+
+\begin{equation}
+\beta_k = \begin{cases} -2 N \delta_k & \text{if } \delta_k > 0, \\ 0 & \text{if } \delta_k \le 0, \end{cases} \qquad \alpha_k = \begin{cases} 2 N \delta_k & \text{if } \delta_k < 0, \\ 0 & \text{if } \delta_k \ge 0, \end{cases}
+\tag{25}
+\end{equation}
+
+together with the histogram-independent constant $B(q, N) = \sum_{k=0}^{n-2} N |\delta_k|$. Notice that $\phi_k(x) = \beta_k$ whenever $\delta_k > 0$ and $E_k(x) > 0$, whereas $\phi_k(x) = \alpha_k$ whenever $\delta_k < 0$ and $E_k(x) < 0$.
+
+\begin{lemma}[Sign-flip decomposition modulo $L$]
+For every $n \ge 1$, every $q \in \mathbb{Z}_{\ge 0}^n$, every $N \in \mathbb{Z}_{\ge 0}$, and every $x \in \mathbb{Z}_{\ge 0}^n$, one has
+
+\begin{equation}
+V_{q, N}(x) \equiv B(q, N) + \sum_{k=0}^{n-2} \phi_k(x) \pmod{L}.
+\tag{26}
+\end{equation}
+
+Consequently, for $n \ge 3$, $q \in \mathbb{Z}_{>0}^n$, $N \ge 1$, and any divisor $H$ of $H(q, N)$ with $H \mid L$, every $x \in \Sigma_{n, N}$ satisfies
+
+\begin{equation}
+H \;\Big|\; \sum_{k=0}^{n-2} \phi_k(x).
+\tag{27}
+\end{equation}
+
+\end{lemma}
+
+\begin{proof}
+Fix $0 \le k \le n - 2$ and compare $|E_k(x)|$ with $N |\delta_k| + \phi_k(x)$ modulo $L$, recalling that $E_k(x) \equiv -N \delta_k \pmod{L}$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item If $\delta_k > 0$ and $E_k(x) > 0$, then $|E_k(x)| - (N \delta_k - 2 N \delta_k) = E_k(x) + N \delta_k = L(x_{k+1} - x_k) \equiv 0 \pmod{L}$.
+\item If $\delta_k > 0$ and $E_k(x) \le 0$, then $|E_k(x)| - N \delta_k = -E_k(x) - N \delta_k = -L(x_{k+1} - x_k) \equiv 0 \pmod{L}$.
+\item If $\delta_k < 0$ and $E_k(x) < 0$, then $|E_k(x)| - (-N \delta_k + 2 N \delta_k) = -E_k(x) - N \delta_k = -L(x_{k+1} - x_k) \equiv 0 \pmod{L}$.
+\item If $\delta_k < 0$ and $E_k(x) \ge 0$, then $|E_k(x)| - (-N \delta_k) = E_k(x) + N \delta_k = L(x_{k+1} - x_k) \equiv 0 \pmod{L}$.
+\item If $\delta_k = 0$, then $|E_k(x)| = L |x_{k+1} - x_k| \equiv 0 = N |\delta_k| + \phi_k(x) \pmod{L}$.
+\end{itemize}
+Summing over $0 \le k \le n - 2$ gives (26). Next, let $j_{\min} \in \{0, \ldots, n - 1\}$ minimize $q_i$, and consider the single-vertex spike $N e_{j_{\min}} \in \Sigma_{n, N}$. For any $0 \le k \le n - 2$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item If $k + 1 = j_{\min}$, then $\delta_k = q_{j_{\min}} - q_k \le 0$ and $E_k(N e_{j_{\min}}) = N L - N \delta_k > 0$, so $\phi_k(N e_{j_{\min}}) = 0$.
+\item If $k = j_{\min}$, then $\delta_k = q_{k+1} - q_{j_{\min}} \ge 0$ and $E_k(N e_{j_{\min}}) = -N L - N \delta_k < 0$, so $\phi_k(N e_{j_{\min}}) = 0$.
+\item Otherwise $x_{k+1} = x_k = 0$ and $E_k(N e_{j_{\min}}) = -N \delta_k$ has the sign strictly opposite to $\delta_k$ whenever $\delta_k \ne 0$, so $\phi_k(N e_{j_{\min}}) = 0$.
+\end{itemize}
+Thus $\sum_{k=0}^{n-2} \phi_k(N e_{j_{\min}}) = 0$. For every $x \in \Sigma_{n, N}$, subtracting (26) at $N e_{j_{\min}}$ from (26) at $x$ and using $H \mid (V(x) - V(N e_{j_{\min}}))$ together with $H \mid L$ yields (27).
+
+\end{proof}
+
+Evaluating (27) on arbitrary single-vertex spikes $N e_j$ ($0 \le j \le n - 1$) immediately extracts all vertex combinations and all edges not descending from an interior strict local peak.
+
+\begin{lemma}[Single-vertex weights and non-peak edges]
+Let $n \ge 3$, $q \in \mathbb{Z}_{>0}^n$, $N \ge 1$, and $H = H(q, N)$, and assume $H \mid L$.
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item For every $0 \le j \le n - 1$, setting $\beta_{-1} = 0$ and $\alpha_{n-1} = 0$, one has
+\begin{equation}
+\sum_{k=0}^{n-2} \phi_k(N e_j) = \beta_{j-1} + \alpha_j, \qquad \text{hence} \qquad H \mid (\beta_{j-1} + \alpha_j).
+\tag{28}
+\end{equation}
+
+\item For every $0 \le k \le n - 2$ with $\delta_k < 0$, if either $k = 0$ or $q_k \le q_{k-1}$, then $H \mid \alpha_k$ (hence $H \mid 2 N \delta_k$).
+\item For every $0 \le k \le n - 2$ with $\delta_k > 0$, if either $k + 1 = n - 1$ or $q_{k+1} \le q_{k+2}$, then $H \mid \beta_k$ (hence $H \mid 2 N \delta_k$).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For part 1, on edges $k \notin \{j - 1, j\}$ one has $E_k(N e_j) = -N \delta_k$, so $\phi_k(N e_j) = 0$. If $j > 0$, edge $j - 1$ has $E_{j-1}(N e_j) = N L - N \delta_{j-1} = N(L - \delta_{j-1}) > 0$ (as $|\delta_{j-1}| < L$), so $\phi_{j-1}(N e_j) = \beta_{j-1}$. If $j < n - 1$, edge $j$ has $E_j(N e_j) = -N L - N \delta_j = -N(L + \delta_j) < 0$, so $\phi_j(N e_j) = \alpha_j$. Combining with (27) proves (28).
+
+For part 2, apply (28) at $j = k$: if $k = 0$, then $\beta_{-1} = 0$; if $k > 0$ and $q_k \le q_{k-1}$, then $\delta_{k-1} = q_k - q_{k-1} \le 0$, so $\beta_{k-1} = 0$. Either way $H \mid \alpha_k = 2 N \delta_k$. Part 3 follows symmetrically from (28) at $j = k + 1$: if $k + 1 = n - 1$ then $\alpha_{n-1} = 0$, and if $k + 1 < n - 1$ with $q_{k+1} \le q_{k+2}$ then $\delta_{k+1} \ge 0$, so $\alpha_{k+1} = 0$ and $H \mid \beta_k = -2 N \delta_k$.
+
+\end{proof}
+
+For an interior strict local peak $0 < j < n - 1$ with $q_{j-1} < q_j$ and $q_{j+1} < q_j$, we have $\delta_{j-1} > 0$ and $\delta_j < 0$, so (28) yields only the collapsed sum
+
+\begin{equation}
+H \mid (\beta_{j-1} + \alpha_j) = -2 N(\delta_{j-1} - \delta_j) = -2 N(2 q_j - q_{j-1} - q_{j+1}).
+\tag{29}
+\end{equation}
+
+To decouple $\beta_{j-1}$ and $\alpha_j$ whenever $j$ is not an interior spike, we evaluate (27) on adjacent two-vertex histograms $a e_m + b e_{m+1}$ ($a + b = N$), whose sign-flip sum collapses to at most the three edges $\{m - 1, m, m + 1\}$. Because $H \mid (\beta_{j-1} + \alpha_j)$, proving either $H \mid \beta_{j-1}$ or $H \mid \alpha_j$ suffices to obtain both.
+
+\begin{lemma}[Local peak separation]
+Let $n \ge 4$, $q \in \mathbb{Z}_{>0}^n$, $N \ge 3$, and $H = H(q, N)$ with $H \mid L$. Let $0 < j < n - 1$ satisfy $q_{j-1} < q_j$, $q_{j+1} < q_j$, and
+
+\begin{equation}
+N q_j \le (N - 1) L + N q_{j-1}.
+\tag{30}
+\end{equation}
+
+Then $H \mid 2 N \delta_{j-1}$ and $H \mid 2 N \delta_j$.
+
+\end{lemma}
+
+\begin{proof}
+Since $\delta_{j-1} > 0$ and $\delta_j < 0$, Lemma~4.3(1) gives $H \mid (\beta_{j-1} + \alpha_j)$. Thus it suffices to prove that either $H \mid \beta_{j-1}$ or $H \mid \alpha_j$. Note first that for any $m \in \{0, \ldots, n - 2\}$ and any $x = a e_m + b e_{m+1} \in \Sigma_{n, N}$, every edge $k \notin \{m - 1, m, m + 1\}$ has $E_k(x) = -N \delta_k$ and $\phi_k(x) = 0$, so
+
+\begin{equation}
+\sum_{k=0}^{n-2} \phi_k(a e_m + b e_{m+1}) = \phi_{m-1}(x) + \phi_m(x) + \phi_{m+1}(x),
+\tag{31}
+\end{equation}
+
+omitting $\phi_{m-1}$ if $m = 0$ and $\phi_{m+1}$ if $m + 1 = n - 1$. Crucially, the outer tail terms in (31) are always automatically divisible by $H$ around our peak $j$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Right tail:} for any $1 \le b \le N$ and $x = (N - b) e_j + b e_{j+1}$, if $j + 1 < n - 1$ then $E_{j+1}(x) = -b L - N \delta_{j+1}$. For $\phi_{j+1}(x)$ to be nonzero we must either have $\delta_{j+1} < 0$ and $E_{j+1}(x) < 0$ (in which case $\phi_{j+1}(x) = \alpha_{j+1}$, and because $q_{j+1} < q_j$, Lemma~4.3(2) yields $H \mid \alpha_{j+1}$), or $\delta_{j+1} > 0$ and $E_{j+1}(x) > 0$ (impossible, since $-b L - N \delta_{j+1} < 0$). Hence $H \mid \phi_{j+1}(x)$.
+\item \emph{Left tail:} symmetrically, for any $1 \le k \le N$ and $x = k e_{j-1} + (N - k) e_j$, if $j - 1 > 0$ then $E_{j-2}(x) = k L - N \delta_{j-2}$. For $\phi_{j-2}(x)$ to be nonzero we must have $\delta_{j-2} > 0$ and $E_{j-2}(x) > 0$ (as $\delta_{j-2} < 0$ makes $E_{j-2}(x) > 0$), whence $\phi_{j-2}(x) = \beta_{j-2}$, and because $q_{j-1} < q_j$, Lemma~4.3(3) yields $H \mid \beta_{j-2}$. Hence $H \mid \phi_{j-2}(x)$.
+\end{itemize}
+Set $v = N(q_j - q_{j-1}) = N \delta_{j-1} > 0$ and $u = N(q_j - q_{j+1}) = -N \delta_j > 0$; hypothesis (30) reads $v \le (N - 1) L$. We consider two cases according to whether $u$ exceeds $(N - 2) L$.
+
+\emph{Case 1: $(N - 2) L < u$.} Put $x = (N - 1) e_j + e_{j+1} \in \Sigma_{n, N}$ and apply (27) and (31) with $m = j$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item On the middle edge $j$, $E_j(x) = (2 - N) L + u > 0$ while $\delta_j < 0$, so $\phi_j(x) = 0$.
+\item On the right tail $j + 1$ (if $j + 1 < n - 1$), $H \mid \phi_{j+1}(x)$ as proved above.
+\item On the left edge $j - 1$, $E_{j-1}(x) = (N - 1) L - v \ge 0$ by (30). If $E_{j-1}(x) > 0$, then $\phi_{j-1}(x) = \beta_{j-1}$, so $\phi_{j-1}(x) - \beta_{j-1} = 0$ is divisible by $H$. If $E_{j-1}(x) = 0$, then $\phi_{j-1}(x) = 0$ and $N \delta_{j-1} = v = (N - 1) L$, so $\phi_{j-1}(x) - \beta_{j-1} = 2 N \delta_{j-1} = 2(N - 1) L$ is still divisible by $H$ (since $H \mid L$).
+\end{itemize}
+Therefore $H \mid (\phi_{j-1}(x) - \beta_{j-1})$ and $H \mid \phi_{j-1}(x)$, whence $H \mid \beta_{j-1}$.
+
+\emph{Case 2: $u \le (N - 2) L$.} Compare $u$ and $v$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Subcase 2a: $u \le v$.} Set $k = \lfloor (N L - u) / L \rfloor$. Since $0 < u \le (N - 2) L$, we have $2 \le k \le N - 1$, $k L + u \le N L$, and $N L - u < (k + 1) L$. Because $u \le v$, we also have $N L \le 2 k L + v$ (for $k \ge 3$ use $k + 1 \le 2 k$, and for $k = 2$ use $N L < 3 L + u \le 4 L + v$). Take $x = k e_{j-1} + (N - k) e_j \in \Sigma_{n, N}$ and apply (27) and (31) with $m = j - 1$: on the left tail $j - 2$ (if $j - 1 > 0$), $H \mid \phi_{j-2}(x)$; on the middle edge $j - 1$, $E_{j-1}(x) = (N - 2 k) L - v \le 0$ while $\delta_{j-1} > 0$, so $\phi_{j-1}(x) = 0$; on the right edge $j$, $E_j(x) = -(N - k) L + u = k L + u - N L \le 0$ while $\delta_j < 0$. If $E_j(x) < 0$, then $\phi_j(x) = \alpha_j$; if $E_j(x) = 0$, then $\phi_j(x) = 0$ and $-N \delta_j = u = (N - k) L$, so $\phi_j(x) - \alpha_j = -2 N \delta_j = 2(N - k) L$ is divisible by $H$. In both sub-options $H \mid (\phi_j(x) - \alpha_j)$ and $H \mid \phi_j(x)$, giving $H \mid \alpha_j$.
+\item \emph{Subcase 2b: $v < u$.} Then $0 < v < u \le (N - 2) L$. Set $k = \lfloor (N L - v) / L \rfloor$, so $2 \le k \le N - 1$, $k L + v \le N L$, and $N L < (k + 1) L + v \le 2 k L + u$ (using $v < u$). Take $x = (N - k) e_j + k e_{j+1} \in \Sigma_{n, N}$ and apply (27) and (31) with $m = j$: on the right tail $j + 1$ (if $j + 1 < n - 1$), $H \mid \phi_{j+1}(x)$; on the middle edge $j$, $E_j(x) = (2 k - N) L + u \ge 0$ while $\delta_j < 0$, so $\phi_j(x) = 0$; on the left edge $j - 1$, $E_{j-1}(x) = (N - k) L - v \ge 0$ while $\delta_{j-1} > 0$. If $E_{j-1}(x) > 0$, then $\phi_{j-1}(x) = \beta_{j-1}$; if $E_{j-1}(x) = 0$, then $\phi_{j-1}(x) = 0$ and $N \delta_{j-1} = v = (N - k) L$, so $\phi_{j-1}(x) - \beta_{j-1} = 2(N - k) L$ is divisible by $H$. Thus $H \mid \beta_{j-1}$.
+\end{itemize}
+In every case either $H \mid \beta_{j-1}$ or $H \mid \alpha_j$, and since $H \mid (\beta_{j-1} + \alpha_j)$ both $H \mid 2 N \delta_{j-1}$ and $H \mid 2 N \delta_j$ follow.
+
+\end{proof}
+
+\begin{corollary}[Divisibility of all non-spike edges]
+Let $n \ge 4$, $q \in \mathbb{Z}_{>0}^n$, $N \ge 3$, and $0 \le k \le n - 2$. If no interior spike $j$ of $(q, N)$ satisfies $k \in \{j - 1, j\}$, then $H(q, N) \mid 2 N \delta_k$.
+
+\end{corollary}
+
+\begin{proof}
+By Proposition~4.1, $H = H(q, N)$ divides $L$. If $\delta_k = 0$, the claim is trivial. If $\delta_k < 0$, then either $k = 0$ or $q_k \le q_{k-1}$ (handled by Lemma~4.3(2)), or $0 < k < n - 1$ with $q_{k-1} < q_k$ and $q_{k+1} < q_k$. In the latter case $k$ is not an interior spike by hypothesis, so either $N q_k \le (N - 1) L + N q_{k-1}$ (handled directly by Lemma~4.4 at $j = k$) or $N q_k \le (N - 1) L + N q_{k+1}$ (handled by applying Lemma~4.4 to the reversed profile $\widetilde{q}$ at $\widetilde{j} = n - 1 - k$ and invoking Lemma~2.2(2)). Symmetrically, if $\delta_k > 0$, then either $k + 1 = n - 1$ or $q_{k+1} \le q_{k+2}$ (handled by Lemma~4.3(3)), or $0 < k + 1 < n - 1$ is a strict local peak that is not an interior spike, so Lemma~4.4 applied to $q$ at $j = k + 1$ or to $\widetilde{q}$ at $\widetilde{j} = n - 1 - (k + 1)$ yields $H \mid 2 N \delta_k$.
+\end{proof}
+
+\subsection{Uniqueness of interior spikes and proof of Theorem~1.3}
+
+\begin{proof}[Proof of Theorem~1.3]
+Let $n \ge 4$, $q \in \mathbb{Z}_{>0}^n$, and $N \ge 3$, and write $L = \sum_{i=0}^{n-1} q_i > 0$ and $H = H(q, N)$.
+
+For part 1, Proposition~4.1 gives $H \mid L$. Since $L > 0$, we have $H > 0$, and therefore $|\mathrm{Supp}(q, N)| \ge 2$.
+
+For part 2, suppose $j_1$ and $j_2$ are interior spikes of $(q, N)$ with $j_1 \ne j_2$. Then $q_{j_1} + q_{j_2} \le L$, while (10) yields $(N - 1) L < N q_{j_1}$ and $(N - 1) L < N q_{j_2}$. Adding gives $2(N - 1) L < N(q_{j_1} + q_{j_2}) \le N L$, so $2(N - 1) < N$, contradicting $N \ge 3$.
+
+For part 3, let $j \in \{1, \ldots, n - 2\}$ be an interior spike of $(q, N)$ and set $h = \gcd(L, 2 N d_j(q))$. From (10) we have $q_{j-1} < q_j$ and $q_{j+1} < q_j$, so $\delta_{j-1} > 0$, $\delta_j < 0$, and $\beta_{j-1} + \alpha_j = -2 N(\delta_{j-1} - \delta_j) = -2 N(2 q_j - q_{j-1} - q_{j+1})$. Lemma~4.3(1) gives $H \mid 2 N |2 q_j - q_{j-1} - q_{j+1}|$. For every edge $i \in \{0, \ldots, n - 2\} \setminus \{j - 1, j\}$, part 2 implies that no interior spike $j'$ can satisfy $i \in \{j' - 1, j'\}$, so Corollary~4.5 yields $H \mid 2 N |\delta_i|$. Taking greatest common divisors shows $H \mid 2 N d_j(q)$, and combining with $H \mid L$ yields $H \mid h$.
+
+To prove $h \mid H$, we show $V_{q, N}(x) \equiv B(q, N) \pmod{h}$ for every $x \in \Sigma_{n, N}$. Since $h \mid L$, Lemma~4.2 reduces this to proving $h \mid \sum_{k=0}^{n-2} \phi_k(x)$ for every $x \in \Sigma_{n, N}$. By definition of $h$ and $d_j(q)$, we have $h \mid 2 N(\delta_{j-1} - \delta_j)$ and $h \mid 2 N \delta_k$ for all $k \notin \{j - 1, j\}$. Since $\phi_k(x) \in \{0, \pm 2 N \delta_k\}$, it suffices to show $h \mid (\phi_{j-1}(x) + \phi_j(x))$ for every $x \in \Sigma_{n, N}$:
+
+\begin{itemize}[leftmargin=1.8em]
+\item If $x_j = N$, then $x = N e_j$, so $\phi_{j-1}(x) + \phi_j(x) = \beta_{j-1} + \alpha_j = -2 N(\delta_{j-1} - \delta_j)$ is divisible by $h$.
+\item If $x_j \le N - 1$, then $x_j - x_{j-1} \le N - 1$ and $x_{j+1} - x_j \ge -(N - 1)$. Using (10),
+\begin{equation*}
+E_{j-1}(x) = L(x_j - x_{j-1}) - N(q_j - q_{j-1}) \le (N - 1) L - N(q_j - q_{j-1}) < 0,
+\end{equation*}
+
+\begin{equation*}
+E_j(x) = L(x_{j+1} - x_j) - N(q_{j+1} - q_j) \ge -(N - 1) L + N(q_j - q_{j+1}) > 0.
+\end{equation*}
+
+\end{itemize}
+Because $\delta_{j-1} > 0$ and $\delta_j < 0$, both sign-flip indicators vanish: $\phi_{j-1}(x) = 0$ and $\phi_j(x) = 0$.
+
+Thus $h \mid \sum_{k=0}^{n-2} \phi_k(x)$ for all $x \in \Sigma_{n, N}$, whence $h \mid H$ and $H = h$.
+
+For part 4, if $(q, N)$ admits no interior spike, then Corollary~4.5 gives $H \mid 2 N \delta_k$ for every $0 \le k \le n - 2$, and combining with $H \mid L$ via Lemma~2.2(1) yields $H = s(q, N)$.
+
+\end{proof}
+
+\section{Exceptional Pairs, Per-Dimension Cutoffs, and the Universal Constant \texorpdfstring{$1 / 3$}{1 / 3}}
+
+\subsection{Proof of Corollary~1.4}
+
+\begin{proof}[Proof of Corollary~1.4]
+By Proposition~2.1(2)--(3), $s = s(q, N) = \gcd(L, 2 N \Delta(q)) > 0$ divides $H = H(q, N)$ in all cases.
+
+When $n = 3$, apply Theorem~1.1: if $(N - 1) L + N c < N q_1$, then $H = 3 \gcd(L, 2 N(a + c))$, so $s < H$ is equivalent to $s < 3 \gcd(L, 2 N(a + c))$. If $(N - 1) L + N a < N q_1 \le (N - 1) L + N c$ and $(N - 2) L + N c < N q_1$, then $H = \gcd(3 L, 6 N(a + c), 2 w) \in \{s, 3 s\}$ with $w = (N - 1) L + N c - N q_1$; since $s > 0$, we have $s < H$ if and only if $H = 3 s$, which holds if and only if $3 s \mid H$, that is, $3 s$ divides each of $3 L$, $6 N(a + c)$, and $2 w$. In the remaining regime $H = s$, so $s < H$ fails.
+
+When $n \ge 4$, apply Theorem~1.3: if an interior spike $j$ exists, it is unique and $H = \gcd(L, 2 N d_j(q))$, so $s < H$ is equivalent to $s < \gcd(L, 2 N d_j(q))$; if no interior spike exists, then $H = s$ and $s < H$ fails.
+
+\end{proof}
+
+\subsection{Sharp sufficiency of \texorpdfstring{$1 / n$}{1 / n} and \texorpdfstring{$1 / 3$}{1 / 3}}
+
+\begin{lemma}[Exclusion of interior dominance above $1 / n$]
+Let $n \ge 3$, $q \in \mathbb{Z}_{>0}^n$ with $L = \sum_{i=0}^{n-1} q_i$, and $N \ge 1$. Assume $L \le n N q_i$ for every $0 \le i \le n - 1$. Then for all distinct indices $i \ne j$ in $\{0, \ldots, n - 1\}$, one has $N q_j \le (N - 1) L + N q_i$.
+
+\end{lemma}
+
+\begin{proof}
+Because $i \ne j$, the remaining $n - 2$ cells satisfy
+
+\begin{equation*}
+\sum_{k \notin \{i, j\}} q_k = L - q_i - q_j.
+\end{equation*}
+
+Multiplying by $n N$ and bounding each of the $n - 2$ summands below via $L \le n N q_k$ yields $(n - 2) L \le n N(L - q_i - q_j)$. Hence
+
+\begin{equation*}
+n N q_j \le n N L - (n - 2) L - n N q_i = n(N - 1) L + 2 L - n N q_i.
+\end{equation*}
+
+Substituting $2 L \le 2 n N q_i$ transforms the right-hand side into $n(N - 1) L + n N q_i = n\bigl((N - 1) L + N q_i\bigr)$, and dividing by $n > 0$ gives $N q_j \le (N - 1) L + N q_i$.
+
+\end{proof}
+
+\begin{proposition}[Per-dimension sufficiency of $1 / n$]
+For every $n \ge 3$, every primitive positive profile $q \in \mathbb{Z}_{>0}^n$, and every $N \ge 3$, if $N (q_i / L) \ge 1 / n$ for all $0 \le i \le n - 1$, then $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$.
+
+\end{proposition}
+
+\begin{proof}
+Clearing the positive denominators $n$ and $L$ turns $N(q_i / L) \ge 1 / n$ into the integer inequality $L \le n N q_i$ for every $0 \le i \le n - 1$. For $n = 3$, applying Lemma~5.1 with $j = 1$ and $i \in \{0, 2\}$ gives $N q_1 \le (N - 1) L + N q_0$ and $N q_1 \le (N - 1) L + N q_2$, so $N q_1 \le (N - 1) L + N a \le (N - 1) L + N c$, placing $(q, N)$ in the third regime of Theorem~1.1 with $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$. For $n \ge 4$, Lemma~5.1 implies $N q_j \le (N - 1) L + N q_{j-1}$ for every $1 \le j \le n - 2$, so $(q, N)$ has no interior spike and Theorem~1.3(1, 4) yields $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$.
+\end{proof}
+
+\subsection{Extremal three-cell and two-adic higher-dimensional sharpness families}
+
+\begin{proposition}[Three-cell extremal family, compare Section~3, p. 11 of {\cite{r5}}]
+For every integer $N \ge 3$, the profile $q = (1, 3 N - 1, 1) \in \mathbb{Z}_{>0}^3$ is primitive and satisfies $L = 3 N + 1$, $s(q, N) = \gcd(2, N + 1) \in \{1, 2\}$, and $H(q, N) = 3 \gcd(4, N - 1) \in \{3, 6, 12\}$. In particular, $s(q, N) < H(q, N)$ for every $N \ge 3$, with $H(q, N) / s(q, N) = 3$ for $N$ even or $N \equiv 3 \pmod 4$, and $H(q, N) / s(q, N) = 6$ for $N \equiv 1 \pmod 4$.
+
+\end{proposition}
+
+\begin{proof}
+Clearly $q_i > 0$ for all $i$, $\gcd(q_0, q_1, q_2) \mid q_0 = 1$ so $q$ is primitive, $L = 1 + (3 N - 1) + 1 = 3 N + 1$, and $|\delta_0| = |\delta_1| = 3 N - 2$, so $\Delta(q) = 3 N - 2$. By Proposition~2.1(2), $s(q, N) = \gcd(3 N + 1, 2 N(3 N - 2))$. Since
+
+\begin{equation*}
+2 N(3 N - 2) = (2 N - 2)(3 N + 1) + 2, \qquad 3 N + 1 = (N + 1) + 2 N,
+\end{equation*}
+
+any common divisor $d$ of $3 N + 1$ and $2 N(3 N - 2)$ divides $2$ and hence also divides $(3 N + 1) - 2 N = N + 1$, so $d \mid \gcd(2, N + 1)$; conversely, $\gcd(2, N + 1)$ divides both $(N + 1) + 2 N = 3 N + 1$ and $2 \mid 2 N(3 N - 2)$. Thus $s(q, N) = \gcd(2, N + 1) \le 2$.
+
+Next, $a = c = 1$ and $(N - 1)(3 N + 1) + N = 3 N^2 - N - 1 < 3 N^2 - N = N(3 N - 1)$, so $(q, N)$ lies in the first regime of Theorem~1.1:
+
+\begin{equation*}
+H(q, N) = 3 \gcd(3 N + 1, 4 N).
+\end{equation*}
+
+Because $4 N - (3 N + 1) = N - 1$ and $4(3 N + 1) - 3(4 N) = 4$, any common divisor of $3 N + 1$ and $4 N$ divides $\gcd(4, N - 1)$, and conversely $\gcd(4, N - 1)$ divides $3(N - 1) + 4 = 3 N + 1$ and $4 \mid 4 N$. Hence $H(q, N) = 3 \gcd(4, N - 1) \ge 3 > 2 \ge s(q, N)$. Evaluating $\gcd(2, N + 1)$ and $\gcd(4, N - 1)$ modulo $4$ yields $(s, H) = (1, 3)$ for $N$ even, $(2, 6)$ for $N \equiv 3 \pmod 4$, and $(2, 12)$ for $N \equiv 1 \pmod 4$.
+
+\end{proof}
+
+\begin{proposition}[Uniform two-adic higher-dimensional sharpness family]
+Let $n \ge 4$, and write $n = 2^e u$ with $e \ge 0$ and $u$ odd. For every integer $N \ge 3$ satisfying $u N \equiv 3 \pmod 4$, define $q \in \mathbb{Z}_{>0}^n$ by
+
+\begin{equation}
+q_1 = n N - n + 1 + 2^e, \qquad q_i = 1 \quad (i \in \{0, \ldots, n - 1\} \setminus \{1\}).
+\tag{32}
+\end{equation}
+
+Then $q$ is a primitive positive profile with $L = n N + 2^e$, $q_i \ge 1$ for all $i$, and
+
+\begin{equation}
+H(q, N) = 2 s(q, N) > s(q, N).
+\tag{33}
+\end{equation}
+
+\end{proposition}
+
+\begin{proof}
+Since $N \ge 3$, we have $n N \ge 3 n > n$, so $M = q_1 \ge 2 n + 1 + 2^e > 1$, every $q_i \ge 1$, and $\gcd_i q_i \mid q_0 = 1$, proving primitivity. Summing coordinates yields $L = M + (n - 1) = n N + 2^e$. Since $n \ge 4$, the index $j = 1$ satisfies $0 < 1 < n - 1$ and $q_0 = q_2 = 1$, while
+
+\begin{equation*}
+N M - \bigl((N - 1) L + N\bigr) = N(n N - n + 1 + 2^e) - \bigl((N - 1)(n N + 2^e) + N\bigr) = 2^e > 0,
+\end{equation*}
+
+so $j = 1$ is the unique interior spike of $(q, N)$. The consecutive differences are $\delta_0 = M - 1$, $\delta_1 = -(M - 1)$, and $\delta_i = 0$ for all $2 \le i \le n - 2$, giving
+
+\begin{equation*}
+\Delta(q) = M - 1, \qquad d_1(q) = \gcd(|2 M - 2|, 0) = 2(M - 1).
+\end{equation*}
+
+By Proposition~2.1(2) and Theorem~1.3(3),
+
+\begin{equation}
+s(q, N) = \gcd\bigl(L, 2 N(M - 1)\bigr), \qquad H(q, N) = \gcd\bigl(L, 4 N(M - 1)\bigr).
+\tag{34}
+\end{equation}
+
+Now extract the exact powers of $2$. Because $u N \equiv 3 \pmod 4$, both $u$ and $N$ are odd, $N - 1$ is even, and $u N + 1 = 4 Q$ for a positive integer $Q = (u N + 1) / 4$. Therefore
+
+\begin{equation*}
+L = 2^e u N + 2^e = 2^e(u N + 1) = 2^{e+2} Q, \qquad M - 1 = n(N - 1) + 2^e = 2^e\bigl(u(N - 1) + 1\bigr).
+\end{equation*}
+
+Put $W = N\bigl(u(N - 1) + 1\bigr)$. Since $N$ is odd and $u(N - 1) + 1$ is odd, $W$ is odd, so $\gcd(2, W) = 1$. Substituting into (34) gives
+
+\begin{equation*}
+\begin{aligned}
+H(q, N) &= \gcd\bigl(2^{e+2} Q, 2^{e+2} W\bigr) = 2^{e+2} \gcd(Q, W), \\
+s(q, N) &= \gcd\bigl(2^{e+1}(2 Q), 2^{e+1} W\bigr) = 2^{e+1} \gcd(2 Q, W) = 2^{e+1} \gcd(Q, W),
+\end{aligned}
+\end{equation*}
+
+whence $H(q, N) = 2 s(q, N)$. Since $s(q, N) > 0$, we conclude $s(q, N) < H(q, N)$.
+
+\end{proof}
+
+\begin{proof}[Proof of Theorem~1.5]
+Part 1 is Proposition~5.2.
+
+For part 2, let $n \ge 3$, $c < 1 / n$, and $N_{\min} \ge 3$. Notice that $\gamma = 1 - c n > 0$. Whenever a profile $q \in \mathbb{Z}_{>0}^n$ satisfies $q_i \ge 1$ for all $i$ and $L = n N + A$ for some positive integer $A$, choosing $N$ with $\max(0, c) A < N \gamma$ implies $c A \le \max(0, c) A < N(1 - c n)$, hence $c L = c(n N + A) < N \le N q_i$ and therefore $c < N(q_i / L)$ for every $0 \le i \le n - 1$.
+
+If $n = 3$, apply the Archimedean property to pick $K \in \mathbb{Z}_{\ge 0}$ with $K > \max(0, c) / (1 - 3 c)$, set $N = \max(3, N_{\min}, K) \ge N_{\min}$, and let $q = (1, 3 N - 1, 1)$. Then $L = 3 N + 1$ ($A = 1$), $\max(0, c) \cdot 1 < N(1 - 3 c)$, and Proposition~5.3 yields that $q$ is primitive with $s(q, N) < H(q, N)$ and $N(q_i / L) > c$ for all $i$.
+
+If $n \ge 4$, write $n = 2^e u$ with $e \ge 0$ and $u$ odd (by strong induction on $n$: if $n$ is odd take $e = 0, u = n$, and if $n = 2 m$ apply the induction hypothesis to $m$ and increment $e$). Set $u_0 = 3$ if $u \equiv 1 \pmod 4$ and $u_0 = 1$ if $u \equiv 3 \pmod 4$, so $u u_0 \equiv 3 \pmod 4$. Pick $K \in \mathbb{Z}_{\ge 0}$ with $K > \max(0, c) \cdot 2^e / (1 - c n)$, and set $N = 4 \max(3, N_{\min}, K) + u_0$. Then $N \ge \max(3, N_{\min}, K)$, $u N \equiv u u_0 \equiv 3 \pmod 4$, and $\max(0, c) \cdot 2^e < K(1 - c n) \le N(1 - c n)$. Applying Proposition~5.4 yields a primitive positive profile $q \in \mathbb{Z}_{>0}^n$ with $L = n N + 2^e$ ($A = 2^e$), $q_i \ge 1$ and hence $N(q_i / L) > c$ for all $i$, and $s(q, N) < H(q, N)$.
+
+For part 3, if $n \ge 3$ and $N(q_i / L) \ge 1 / 3$ for all $i$, then $1 / n \le 1 / 3 \le N(q_i / L)$ for all $i$, so part 1 yields $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$. Conversely, for every $c < 1 / 3$, part 2 at $n = 3$ and $N_{\min} = 3$ produces $N \ge 3$ and a primitive positive $q \in \mathbb{Z}_{>0}^3$ with $N(q_i / L) > c$ (hence $N(q_i / L) \ge c$) for all $i$ and $H(q, N) \ne s(q, N)$. Taking $c = 1 / 3 > 0$ gives the affirmative answer to the existential question of Section~6, Problem 1 of \cite{r5}.
+
+\end{proof}
+
+\section{The Onset Threshold \texorpdfstring{$N_*(q)$}{N*(q)} and Sharp Boundary Phenomena}
+
+\begin{proof}[Proof of Theorem~1.6]
+Let $n \ge 3$ and let $q \in \mathbb{Z}_{>0}^n$ be a primitive positive profile with $L = \sum_{i=0}^{n-1} q_i$. Define the subset
+
+\begin{equation*}
+\mathcal{S}(q) = \bigl\{M \in \mathbb{Z}_{\ge 1} : \text{for all } N \ge M, \; |\mathrm{Supp}(q, N)| \ge 2 \text{ and } H(q, N) = s(q, N)\bigr\} \subseteq \mathbb{Z}_{\ge 0}.
+\end{equation*}
+
+For any integer $m \ge 1$ satisfying $m \le q_i$ for all $0 \le i \le n - 1$, let $M(m) = \max\bigl(3, \lfloor (L + n m - 1) / (n m) \rfloor\bigr)$. Since $n m > 0$, Euclidean division implies $L \le \lfloor (L + n m - 1) / (n m) \rfloor \cdot (n m)$. Therefore every $N \ge M(m)$ satisfies $N \ge 3$ and $L \le N n m \le n N q_i$, that is, $N(q_i / L) \ge 1 / n$ for all $i$, so Theorem~1.5(1) yields $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$. Hence $M(m) \in \mathcal{S}(q)$.
+
+In particular, taking $m = 1$ shows that $\mathcal{S}(q)$ is nonempty, so by well-ordering of $\mathbb{Z}_{\ge 0}$ its minimum $N_*(q) = \inf \mathcal{S}(q)$ belongs to $\mathcal{S}(q)$ (giving $N_*(q) \ge 1$ and assertion 1), satisfies $N_*(q) \le M$ for every $M \in \mathcal{S}(q)$, and obeys $N_*(q) \le M(m)$ for every positive lower bound $m \le \min_i q_i$ (giving (14) at $m = q_{\min}$). If $N_*(q) \ge 2$, then $N' = N_*(q) - 1 \ge 1$ does not lie in $\mathcal{S}(q)$. If $|\mathrm{Supp}(q, N')| \ge 2$ and $H(q, N') \le s(q, N')$, then $H(q, N') > 0$ and Proposition~2.1(3) implies $s(q, N') \le H(q, N')$, so $H(q, N') = s(q, N')$; combining $N'$ with $N \ge N_*(q)$ would force $N' \in \mathcal{S}(q)$, a contradiction. Hence either $|\mathrm{Supp}(q, N')| < 2$ or $s(q, N') < H(q, N')$, proving assertion 2.
+
+We now verify the five boundary and coincidence assertions:
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item \emph{$q = (1, 8, 1)$ at $N = 3$.} This is the $N = 3$ member of Proposition~5.3, so $L = 10$, $s(q, 3) = \gcd(2, 4) = 2$, and $H(q, 3) = 3 \gcd(4, 2) = 6$. By (17), $V(x_0, x_1, x_2) = |10(x_1 - x_0) - 21| + |10(x_2 - x_1) + 21|$ for $x_0 + x_1 + x_2 = 3$: evaluating across the ten simplex points gives $V(0, 3, 0) = 18$, $V(1, 2, 0) = V(0, 2, 1) = 12$, $V(2, 1, 0) = V(1, 1, 1) = V(0, 1, 2) = 42$, and $V(3, 0, 0) = V(2, 0, 1) = V(1, 0, 2) = V(0, 0, 3) = 72$, so $\mathrm{Supp}(q, 3) = \{12, 18, 42, 72\}$ (and indeed $N_*(q) = 4$, since (14) gives $N_*(q) \le \max(3, \lceil 10 / 3 \rceil) = 4$ while $H(q, 3) > s(q, 3)$ gives $N_*(q) \ge 4$).
+\item \emph{$q = (1, 13, 1, 1)$.} This is the $n = 4$ ($e = 2, u = 1$), $N = 3$ ($u N = 3 \equiv 3 \pmod 4$) member of Proposition~5.4, with $q_1 = 12 - 4 + 1 + 4 = 13$, $L = 16$, and $\Delta(q) = 12$. Hence $s(q, 3) = \gcd(16, 72) = 8$ and $H(q, 3) = 2 s(q, 3) = 16$. By (14) with $q_{\min} = 1$, $N_*(q) \le \max(3, \lceil 16 / 4 \rceil) = 4$, while $H(q, 3) > s(q, 3)$ implies $N_*(q) \ge 4$, so $N_*(q) = 4$.
+\item \emph{$q = (1, 1, 12, 1, 1)$.} Here $n = 5$, $q$ is primitive, $L = 16$, and $\Delta(q) = 11$, so $s(q, 3) = \gcd(16, 66) = 2$. At $N = 3$, the index $j = 2$ (0-indexed; the third cell in 1-indexed notation on p. 11 of \cite{r5}) satisfies $(3 - 1) \cdot 16 + 3 \cdot 1 = 35 < 36 = 3 \cdot 12$ on both sides, so $j = 2$ is the unique interior spike with $d_2(q) = \gcd(|24 - 2|, 0) = 22$, and Theorem~1.3(3) yields $H(q, 3) = \gcd(16, 132) = 4 > 2 = s(q, 3)$. (Likewise, the $n = 5, e = 0, u = 5, N = 3$ specialization $q = (1, 12, 1, 1, 1)$ of Proposition~5.4 has spike at $j = 1$ with the same invariants $L = 16$, $s(q, 3) = 2$, $H(q, 3) = 4$.) For every $N \ge 4$ and $j = 2$, $(N - 1) \cdot 16 + N = 17 N - 16 \ge 12 N$ (and for $j \ne 2$, $q_j = 1$), so $(q, N)$ has no interior spike and Theorem~1.3(1, 4) gives $|\mathrm{Supp}(q, N)| \ge 2$ and $H(q, N) = s(q, N)$. Combined with $H(q, 3) > s(q, 3)$, this yields $N_*(q) = 4$.
+\item \emph{$q = (1, 2, 1)$.} Here $n = 3$, $q$ is primitive, $L = 4$, and $\Delta(q) = 1$. At $N = 1$, $V(1, 0, 0) = V(0, 1, 0) = V(0, 0, 1) = 6$, so $\mathrm{Supp}(q, 1) = \{6\}$ and $H(q, 1) = 0$. At $N = 2$, the six simplex points satisfy $V(2, 0, 0) = V(0, 2, 0) = V(0, 0, 2) = V(1, 0, 1) = 12$ and $V(1, 1, 0) = V(0, 1, 1) = 4$, so $\mathrm{Supp}(q, 2) = \{4, 12\}$, $s(q, 2) = \gcd(4, 4) = 4$, and $H(q, 2) = 8 > 4 = s(q, 2)$, even though $\min_i N r_i = 2 \cdot (1 / 4) = 1 / 2 > 1 / 3$. By (14), $N_*(q) \le \max(3, \lceil 4 / 3 \rceil) = 3$, and $H(q, 2) > s(q, 2)$ implies $N_*(q) \ge 3$, so $N_*(q) = 3$. By contrast, (8) gives $N_0(q) = 10 \cdot 4 / 1 = 40$.
+\item \emph{$q = (1, 25, 1)$.} Here $n = 3$, $q$ is primitive, $L = 27$, $\Delta(q) = 24$, and $s(q, N) = \gcd(27, 48 N)$ for every $N \ge 0$. For $N \ge 3$, $a = c = 1$ and the intermediate regime of Theorem~1.1 is empty; two-sided strict interior dominance $(N - 1) \cdot 27 + N < 25 N$ is equivalent to $3 N < 27$, that is, $3 \le N \le 8$. For every $N \ge 9$, Theorem~1.1 directly yields $H(q, N) = s(q, N)$. For $3 \le N \le 8$, note that $9 \nmid N$, so $\gcd(27, N) \in \{1, 3\}$ coincides with $\gcd(9, N)$; using $\gcd(4, 27) = \gcd(16, 9) = 1$, Theorem~1.1 yields
+\begin{equation*}
+\begin{aligned}
+H(q, N) &= 3 \gcd(27, 4 N) = 3 \gcd(27, N) \\
+&= 3 \gcd(9, N) = 3 \gcd(9, 16 N) = \gcd(27, 48 N) = s(q, N).
+\end{aligned}
+\end{equation*}
+
+\end{enumerate}
+At $N = 2$, $s(q, 2) = \gcd(27, 96) = 3$ divides $H(q, 2)$, while $V(0, 2, 0) = 12$, $V(1, 1, 0) = 69$, and $V(2, 0, 0) = 150$, so $H(q, 2)$ divides $\gcd(69 - 12, 150 - 69) = \gcd(57, 81) = 3$; hence $H(q, 2) = 3 = s(q, 2)$ and $|\mathrm{Supp}(q, 2)| \ge 2$. Thus $2 \in \mathcal{S}(q)$ and $N_*(q) \le 2$. Finally, at $N = 1$, $V(0, 1, 0) = 6$ and $V(1, 0, 0) = V(0, 0, 1) = 75$, so $\mathrm{Supp}(q, 1) = \{6, 75\}$ and $H(q, 1) = 69 > 3 = s(q, 1)$, proving $N_*(q) = 2$ (whereas the spike cutoff is $N = 9$ and (8) gives $N_0(q) = 10 \cdot 27 / 1 = 270$).
+
+\end{proof}
+
+Table~1 summarizes representative profiles across every regime of Theorems 1.1, 1.3, 1.5, and 1.6, contrasting the exact onset threshold $N_*(q)$ with both the universal bound (14) and the threshold $N_0(q)$ from (8).
+
+\begin{table}[ht]
+\centering
+\caption{Exact finite-sample lattice invariants and onset thresholds for representative primitive profiles.}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}rlrrrrrrrrr@{}}
+\toprule
+$n$ & $q$ & $L$ & $\Delta$ & $N$ & $s$ & $H$ & $H/s$ & $N\min_i r_i$ & $N_*(q)$ & $N_0(q)$ \\
+\midrule
+3 & $(1, 2, 1)$ & 4 & 1 & 1 & 2 & 0 & 0 & $1 / 4$ & 3 & 40 \\
+3 & $(1, 2, 1)$ & 4 & 1 & 2 & 4 & 8 & 2 & $1 / 2$ & 3 & 40 \\
+3 & $(1, 8, 1)$ & 10 & 7 & 3 & 2 & 6 & 3 & $3 / 10$ & 4 & 100 \\
+3 & $(1, 14, 1)$ & 16 & 13 & 5 & 2 & 12 & 6 & $5 / 16$ & 6 & 160 \\
+3 & $(1, 23, 6)$ & 30 & 1 & 3 & 6 & 18 & 3 & $1 / 10$ & 4 & 300 \\
+3 & $(1, 14, 2)$ & 17 & 1 & 4 & 1 & 3 & 3 & $4 / 17$ & 5 & 170 \\
+3 & $(1, 25, 1)$ & 27 & 24 & 3 & 9 & 9 & 1 & $1 / 9$ & 2 & 270 \\
+4 & $(1, 13, 1, 1)$ & 16 & 12 & 3 & 8 & 16 & 2 & $3 / 16$ & 4 & 224 \\
+5 & $(1, 1, 12, 1, 1)$ & 16 & 11 & 3 & 2 & 4 & 2 & $3 / 16$ & 4 & 288 \\
+5 & $(1, 12, 1, 1, 1)$ & 16 & 11 & 3 & 2 & 4 & 2 & $3 / 16$ & 4 & 288 \\
+6 & $(1, 27, 1, 1, 1, 1)$ & 32 & 26 & 5 & 4 & 8 & 2 & $5 / 32$ & 6 & 704 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Table~1.} Exact lattice steps $s(q, N)$ and $H(q, N)$, ratio $H / s$, minimum expected count $N \min_i r_i$, exact onset threshold $N_*(q)$, and Theorem~3.1(c) bound $N_0(q) = (4 n - 2) L / \min_i q_i$ across all regimes (singleton support at $N = 1$, $N = 2$ overshoot, three-cell Regime 1 with $H / s \in \{3, 6\}$, three-cell intermediate Regime 2 at $N = 3$ and $N = 4$, three-cell Regime 1 arithmetic coincidence, and higher-dimensional interior-spike doubling for $n \in \{4, 5, 6\}$).
+
+\section{Formal Verification in Lean 4}
+
+Every definition, lemma, proposition, corollary, theorem, and benchmark calculation in Sections 1--6 has been completely formalized and verified without gaps, extra axioms, or computational reflection tactics in Lean 4 against Mathlib in \leandecl{Arxiv261141657} (\texttt{L44}). The thirteen public definitions appear in exact source order as follows:
+
+\begin{itemize}[leftmargin=1.8em]
+\item Primitive positive profiles (1): \leandecl{IsPrimitivePosProfile} (\texttt{L48}) and total profile sum $L(q)$: \leandecl{profileSum} (\texttt{L52}).
+\item Consecutive difference divisor $\Delta(q)$, base divisor $g(q, N)$, and Theorem~3.1(c) asymptotic lattice step $s(q, N)$ in (5)--(6): \leandecl{edgeDiffGcd} (\texttt{L57}), \leandecl{latticeBaseGcd} (\texttt{L63}), and \leandecl{asymptoticLatticeStep} (\texttt{L68}).
+\item Multinomial histogram simplex $\Sigma_{n, N}$, scaled centered discrete total variation $V_{q, N}(x)$, exact support $\mathrm{Supp}(q, N)$, and true step $H(q, N)$ in (2), (4), and (7): \leandecl{histogramSimplex} (\texttt{L76}), \leandecl{scaledDTV} (\texttt{L82}), \leandecl{scaledDTVSupport} (\texttt{L93}), and \leandecl{actualLatticeStep} (\texttt{L98}).
+\item Interior-spike predicate (10), collapsed edge-difference divisor $d_j(q)$ in (11), three-cell closed form (9), and minimal onset threshold $N_*(q)$ in (13): \leandecl{IsInteriorSpike} (\texttt{L104}), collapsed edge-difference divisor \leandecl{collapsedEdgeDiffGcd} (\texttt{L114}), \leandecl{closedFormStepThree} (\texttt{L126}), and \leandecl{onsetThreshold} (\texttt{L140}).
+\end{itemize}
+The fifteen exported theorems depend solely on the three standard foundational axioms of Lean 4 and correspond in strictly ascending line order to the results of this paper as follows:
+
+\begin{itemize}[leftmargin=1.8em]
+\item Proposition~2.1(1)--(3) (scaling identity $V = L d_r$, identity $s = \gcd(L, 2 N \Delta) > 0$, and universal divisibility $s \mid H$), given by \leandecl{scaledDTV\_\allowbreak{}eq\_\allowbreak{}profileSum\_\allowbreak{}mul\_\allowbreak{}centeredDTV} (\texttt{L294}), the greatest-common-divisor identity \leandecl{asymptoticLatticeStep\_\allowbreak{}eq\_\allowbreak{}gcd} (\texttt{L321}), and the divisibility bound \leandecl{asymptoticLatticeStep\_\allowbreak{}dvd\_\allowbreak{}actualLatticeStep} (\texttt{L389}).
+\item Theorem~1.1 (exact three-cell closed form and intermediate dichotomy $H \in \{s, 3 s\}$) and Theorem~1.3 (unconditional $H \mid L$, spike uniqueness, and exact two-regime closed form for all $n \ge 4$): \leandecl{actualLatticeStep\_\allowbreak{}eq\_\allowbreak{}three} (\texttt{L1326}) and \leandecl{actualLatticeStep\_\allowbreak{}eq\_\allowbreak{}of\_\allowbreak{}four\_\allowbreak{}le} (\texttt{L2588}).
+\item Corollary~1.4(1)--(2) (exact exceptional-pair characterization for $n = 3$ and for $n \ge 4$): \leandecl{isExceptionalPair\_\allowbreak{}iff\_\allowbreak{}three} (\texttt{L2759}) and \leandecl{isExceptionalPair\_\allowbreak{}iff\_\allowbreak{}of\_\allowbreak{}four\_\allowbreak{}le} (\texttt{L2819}).
+\item Proposition~5.2 and Theorem~1.5(1) (per-dimension sufficiency of $1 / n$), Proposition~5.3 (three-cell extremal family), and Proposition~5.4 together with Theorem~1.5(2) (per-dimension optimality of $1 / n$ for every $n \ge 3$): \leandecl{actualLatticeStep\_\allowbreak{}eq\_\allowbreak{}of\_\allowbreak{}inv\_\allowbreak{}dim\_\allowbreak{}le} (\texttt{L2886}), \leandecl{banic\_\allowbreak{}elezovic\_\allowbreak{}family\_\allowbreak{}three} (\texttt{L2932}), and \leandecl{exists\_\allowbreak{}exceptional\_\allowbreak{}gt\_\allowbreak{}of\_\allowbreak{}lt\_\allowbreak{}inv\_\allowbreak{}dim} (\texttt{L3208}).
+\item Theorem~1.5(3) (universal sufficiency of $1 / 3$ and global sharpness excluding all $c < 1 / 3$), given by \leandecl{actualLatticeStep\_\allowbreak{}eq\_\allowbreak{}of\_\allowbreak{}one\_\allowbreak{}third\_\allowbreak{}le} (\texttt{L3278}) and \leandecl{not\_\allowbreak{}universal\_\allowbreak{}of\_\allowbreak{}lt\_\allowbreak{}one\_\allowbreak{}third} (\texttt{L3288}).
+\item Theorem~1.6 (onset-threshold specification, order-$n^2$-improved upper bound, and all five boundary and coincidence theorems): \leandecl{onsetThreshold\_\allowbreak{}spec} (\texttt{L3310}) and \leandecl{boundary\_\allowbreak{}and\_\allowbreak{}coincidence\_\allowbreak{}examples} (\texttt{L3523}).
+\item Main existential resolution of Section~6, Problem 1 (p. 21) of \cite{r5}: \leandecl{main} (\texttt{L3767}).
+\end{itemize}
+\begin{thebibliography}{99}
+
+\bibitem{r1} Nikola Bani\'c and Neven Elezovi\'c, \emph{TVOR: Finding discrete total variation outliers among histograms}, IEEE Access \textbf{9} (2021), 1807--1832. \url{https://doi.org/10.1109/ACCESS.2020.3047342}
+
+\bibitem{r2} Nikola Bani\'c and Neven Elezovi\'c, \emph{Comb test: histogram uniformity testing based on discrete total variation}, preprint (2026), arXiv:2606.01465. \url{https://arxiv.org/abs/2606.01465}
+
+\bibitem{r3} Nikola Bani\'c and Neven Elezovi\'c, \emph{Discrete total variation under the multinomial, Part 2: variance under the uniform null}, preprint (2026), arXiv:2610.17046. \url{https://arxiv.org/abs/2610.17046}
+
+\bibitem{r4} Nikola Bani\'c and Neven Elezovi\'c, \emph{Properties of the discrete total variation distribution: the limit law, its cumulants, and the tail approximation}, preprint (2026), arXiv:2611.41614. \url{https://arxiv.org/abs/2611.41614}
+
+\bibitem{r5} Nikola Bani\'c and Neven Elezovi\'c, \emph{The exact null distribution of the discrete total variation}, preprint (2026), arXiv:2611.41657. \url{https://arxiv.org/abs/2611.41657}
+
+\bibitem{r6} N. Cressie and T. R. C. Read, \emph{Multinomial goodness-of-fit tests}, J. Roy. Statist. Soc. Ser. B \textbf{46} (1984), no. 3, 440--464. \url{https://doi.org/10.1111/j.2517-6161.1984.tb01318.x}
+
+\bibitem{r7} P. Diaconis and D. Freedman, \emph{Finite exchangeable sequences}, Ann. Probab. \textbf{8} (1980), no. 4, 745--764. \url{https://doi.org/10.1214/aop/1176994663}
+
+\bibitem{r8} P. G. Hoel, \emph{The efficiency of the mean moving range}, Ann. Math. Statist. \textbf{17} (1946), no. 4, 475--482. \url{https://doi.org/10.1214/aoms/1177730886}
+
+\bibitem{r9} L. Holst, \emph{Asymptotic normality and efficiency for certain goodness-of-fit tests}, Biometrika \textbf{59} (1972), no. 1, 137--145. \url{https://doi.org/10.1093/biomet/59.1.137}
+
+\bibitem{r10} A. R. Kamat, \emph{On the mean successive difference and its ratio to the root mean square}, Biometrika \textbf{40} (1953), no. 1--2, 116--127. \url{https://doi.org/10.1093/biomet/40.1-2.116}
+
+\bibitem{r11} C. Morris, \emph{Central limit theorems for multinomial sums}, Ann. Statist. \textbf{3} (1975), no. 1, 165--188. \url{https://doi.org/10.1214/aos/1176343006}
+
+\bibitem{r12} T. R. C. Read and N. A. C. Cressie, \emph{Goodness-of-Fit Statistics for Discrete Multivariate Data}, Springer Ser. Statist., Springer, New York, 1988. \url{https://doi.org/10.1007/978-1-4612-4578-0}
+
+\bibitem{r13} M. Siotani and Y. Fujikoshi, \emph{Asymptotic approximations for the distributions of multinomial goodness-of-fit statistics}, Hiroshima Math. J. \textbf{14} (1984), no. 1, 115--124. \url{https://doi.org/10.32917/hmj/1206133150}
+
+\bibitem{r14} J. von Neumann, \emph{Distribution of the ratio of the mean square successive difference to the variance}, Ann. Math. Statist. \textbf{12} (1941), no. 4, 367--395. \url{https://doi.org/10.1214/aoms/1177731677}
+
+\bibitem{r15} J. K. Yarnold, \emph{Asymptotic approximations for the probability that a sum of lattice random vectors lies in a convex set}, Ann. Math. Statist. \textbf{43} (1972), no. 5, 1566--1580. \url{https://doi.org/10.1214/aoms/1177692389}
+
+\end{thebibliography}
+
+\end{document}
